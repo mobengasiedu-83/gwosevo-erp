@@ -2,6 +2,7 @@
 
 use App\Domain\ContactCentre\VitalPbxCallHistory;
 use App\Domain\Finance\FinanceService;
+use App\Domain\Integrations\ExternalCalendarSync;
 use App\Domain\Identity\AccessReviews;
 use App\Jobs\HealthHeartbeat;
 use App\Console\Commands\SendLeadFollowUpAlerts;
@@ -9,6 +10,7 @@ use App\Console\Commands\CaptureOpportunityForecast;
 use App\Console\Commands\SendOpportunityActionAlerts;
 use App\Console\Commands\SendContractRenewalAlerts;
 use App\Models\AccessReview;
+use App\Models\CalendarSyncConnection;
 use App\Models\PbxConnection;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -28,6 +30,37 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('tickets:check-sla')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('calendar:sync', function (ExternalCalendarSync $sync) {
+    $connectionCount = 0;
+    $failedCount = 0;
+    CalendarSyncConnection::query()->orderBy('id')->chunkById(50, function ($connections) use ($sync, &$connectionCount, &$failedCount) {
+        foreach ($connections as $connection) {
+            $connectionCount++;
+            try {
+                $sync->sync($connection);
+            } catch (Throwable $exception) {
+                $failedCount++;
+                $correlationId = (string) Str::uuid();
+                Log::channel('integrations')->warning('Scheduled external calendar sync failed.', [
+                    'provider' => $connection->provider,
+                    'organization_id' => $connection->organization_id,
+                    'user_id' => $connection->user_id,
+                    'exception' => $exception::class,
+                    'http_status' => $exception instanceof \App\Domain\Integrations\ProviderRequestException ? $exception->httpStatus : null,
+                    'correlation_id' => $correlationId,
+                ]);
+                $this->error('Calendar sync failed for connection '.$connection->id.'. Reference: '.$correlationId);
+            }
+        }
+    });
+
+    $this->info("Processed {$connectionCount} calendar connection(s); {$failedCount} failed.");
+
+    return $failedCount === 0 ? self::SUCCESS : self::FAILURE;
+})->purpose('Synchronize connected users external calendars');
+
+Schedule::command('calendar:sync')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('workspace:send-reminders', function () {
     $sent = 0;

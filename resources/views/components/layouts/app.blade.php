@@ -1,7 +1,13 @@
 @php
 $navigation = app(\App\Support\WorkspaceNavigation::class)->groups(auth()->user());
 $currentLabel = request()->routeIs('user-manual') ? 'User manual' : 'Workspace';
-$matchesNavigationLink = fn ($link) => request()->routeIs($link['match']) && collect($link['parameters'] ?? [])->every(fn ($value, $key) => (string) (request()->route($key) ?? request()->query($key)) === (string) $value);
+$matchesNavigationLink = fn ($link) => request()->routeIs($link['match']) && collect($link['parameters'] ?? [])->every(function ($value, $key) use ($link) {
+    $actual = request()->route($key) ?? request()->query($key);
+    if ($actual === null && ($link['default'] ?? false) && $key === 'section') $actual = 'status';
+    return (string) $actual === (string) $value;
+});
+$navigationHref = fn ($link) => route($link['route'], $link['parameters'] ?? [])
+    .(filled($link['fragment'] ?? null) ? '#'.$link['fragment'] : '');
 foreach ($navigation as $links) {
     foreach ($links as $link) {
         if ($matchesNavigationLink($link)) { $currentLabel = $link['label']; }
@@ -33,10 +39,10 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 @foreach($navigation as $group => $links)
 <details class="nav-group" @if(collect($links)->contains($matchesNavigationLink)) open @endif data-nav-group="{{ $group }}"><summary class="nav-group-label">{{ $group }}<x-ui.icon name="chevron" /></summary><div class="nav-group-links">
 @foreach($links as $link)
-<a class="sidebar-link is-submenu-link {{ $matchesNavigationLink($link) ? 'is-active' : '' }}" href="{{ route($link['route'], $link['parameters'] ?? []) }}"
+<a class="sidebar-link is-submenu-link {{ $matchesNavigationLink($link) ? 'is-active' : '' }}" href="{{ $navigationHref($link) }}"
 @if($matchesNavigationLink($link)) aria-current="page"
 @endif title="{{ $link['label'] }}" data-navigation-label="{{ $link['label'] }}"><x-ui.icon :name="$link['icon']" /><span>{{ $link['label'] }}</span>
-@if(request()->routeIs($link['match']))<span class="nav-active-dot"></span>
+@if($matchesNavigationLink($link))<span class="nav-active-dot"></span>
 @endif</a>
 @endforeach
 </div></details>
@@ -77,7 +83,7 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 </div>
 <dialog class="command-dialog" id="workspace-command"><div class="command-input"><x-ui.icon name="search" /><input type="search" data-command-search aria-label="Search workspace pages" placeholder="Where would you like to go?" autocomplete="off"><button class="icon-button" data-command-close aria-label="Close quick navigation"><x-ui.icon name="close" /></button></div><div class="command-results">
 @foreach($navigation as $group => $links)
-@foreach($links as $link)<a href="{{ route($link['route'], $link['parameters'] ?? []) }}" data-command-item><x-ui.icon :name="$link['icon']" /><span>{{ $link['label'] }}<small>{{ $group }}</small></span><x-ui.icon name="arrow" /></a>
+@foreach($links as $link)<a href="{{ $navigationHref($link) }}" data-command-item><x-ui.icon :name="$link['icon']" /><span>{{ $link['label'] }}<small>{{ $group }}</small></span><x-ui.icon name="arrow" /></a>
 @endforeach 
 @endforeach<p class="command-empty" hidden>No matching pages. Try a different name.</p></div><div class="command-footer">Quick navigation <span>Esc to close</span></div></dialog>
 <dialog class="confirm-dialog" id="workspace-confirm" aria-labelledby="confirm-title"><span class="confirm-symbol"><x-ui.icon name="shield" /></span><h2 id="confirm-title">Confirm this change</h2><p data-confirm-message></p><div class="row-actions"><button class="button secondary" data-confirm-cancel>Cancel</button><button class="button" data-confirm-accept>Confirm change</button></div></dialog>

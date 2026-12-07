@@ -19,17 +19,20 @@
 @endforeach
 </select></div>
 @endforeach
-</div><h2>Cost centre allocations</h2><p>Leave all rows empty for no allocation. Otherwise percentages must total exactly 100%.</p>
+</div><section class="form-section" aria-labelledby="cost-centre-heading">
+<div class="form-section-heading"><h2 id="cost-centre-heading">Cost centre allocations</h2><p>Leave all rows empty for no allocation. Otherwise percentages must total exactly 100%.</p></div>
 @php
 $allocations=old('allocations',$member->allocations->map(fn($a)=>['cost_centre_id'=>$a->cost_centre_id,'percentage'=>$a->percentage])->all());
 @endphp
+<div class="grid-form">
 @for($i=0;$i<max(3,count($allocations)+1);$i++)
-<div class="grid-form"><div class="field"><label for="centre-{{ $i }}">Cost centre {{ $i+1 }}</label><select name="allocations[{{ $i }}][cost_centre_id]" id="centre-{{ $i }}"><option value="">Not allocated</option>
+<div class="field"><label for="centre-{{ $i }}">Cost centre {{ $i+1 }}</label><select name="allocations[{{ $i }}][cost_centre_id]" id="centre-{{ $i }}"><option value="">Not allocated</option>
 @foreach($choices['cost_centre_id'] as $centre)
 <option value="{{ $centre->id }}" @selected((string)($allocations[$i]['cost_centre_id']??'')===(string)$centre->id)>{{ $centre->code }} · {{ $centre->name }}</option>
 @endforeach
-</select></div><div class="field"><label for="percentage-{{ $i }}">Percentage {{ $i+1 }}</label><input type="number" min="0.01" max="100" step="0.01" id="percentage-{{ $i }}" name="allocations[{{ $i }}][percentage]" value="{{ $allocations[$i]['percentage']??'' }}"></div></div>
+</select></div><div class="field"><label for="percentage-{{ $i }}">Percentage {{ $i+1 }}</label><input type="number" min="0.01" max="100" step="0.01" id="percentage-{{ $i }}" name="allocations[{{ $i }}][percentage]" value="{{ $allocations[$i]['percentage']??'' }}"></div>
 @endfor
-<button class="button">Save assignments</button> <a class="button secondary" href="{{ route('structure.overview',$organization) }}">Cancel</a>
+</div></section>
+<div class="form-actions"><button class="button">Save assignments</button><a class="button secondary" href="{{ route('structure.overview',$organization) }}">Cancel</a></div>
 </form>
 </x-layouts.app>

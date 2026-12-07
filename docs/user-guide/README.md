@@ -23,7 +23,9 @@ The names “superadmin” and “Administrator” refer here to the existing Ad
 
 ### Forms and consistent entry
 
-Across the ERP, forms use a consistent field size, label treatment, focus indicator, validation state and action-button height. Screen-specific grids still arrange fields to fit each workflow; on narrow screens, multi-column forms collapse to a single column. Labels identify each value to enter, and validation messages appear at the top of the page and, where provided, beside the affected field. Review the displayed values before saving, especially for actions that issue, approve, archive, convert or send a record.
+Across the ERP, forms use consistent label and control typography, field sizing, focus indicators, validation states and action-button sizing. Labels for text, date and selection fields sit above their controls; related fields are grouped into aligned sections, and action buttons line up with the controls they apply to. Navigation links remain consistently sized and aligned as they wrap. These layouts adapt to narrow screens. Validation messages appear at the top of the page and, where provided, beside the affected field. Review the displayed values before saving, especially for actions that issue, approve, archive, convert or send a record.
+
+Workspace pages use a light green and warm neutral background tint behind white content cards to help distinguish page sections while keeping text and forms readable.
 
 ## Contents
 
@@ -71,14 +73,14 @@ New staff normally receive an email invitation. Open that link, enter and confir
 ### Use the workspace
 
 - **Overview** is the dashboard. Lead totals, pipeline, follow-ups, activity and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
-- The dark sidebar groups pages under Workspace, Commercial, Governance, Administration and Account. Only authorized links appear.
+- The dark sidebar groups pages under Workspace, Commercial, Governance, Administration and Account. Integration & API Management has its own sidebar group; status, connector setup, registry, API tokens and health history each open on a separate page, with links shown according to your permissions.
 - Click a group heading to expand it. Other groups collapse automatically; the current section opens on page load.
 - On desktop, use the top-left menu button to switch between the full sidebar and the icon rail. The browser remembers that preference. Hover over a compact icon to see its label.
 - On mobile, use the menu button to open navigation. Close it with the close button, the overlay or Escape.
 - Press **Ctrl K** or **Cmd K**, or choose **Quick navigation**, then type a page name. Use arrow keys and Enter to choose a result; Escape closes the dialog.
 - Colored tabs open related sections. The selected tab is highlighted. Animations follow your operating system's reduced-motion preference.
 - When an active-organization selector appears, choose the organization and click **Switch** before entering records for it. Organization membership is required; switching does not grant additional access.
-- Use the top-right account menu for **My security** and **Sign out**. Sign out when leaving a shared workstation.
+- Use the top-right account menu for **My security** and **Sign out**. Sign out when leaving a shared workstation. Direct visits to `/logout` are also supported for bookmarked sign-out links and sign the user out before opening the login page.
 
 ### Save, search and confirm
 
@@ -87,6 +89,10 @@ Forms show validation messages when a required field or relationship is invalid.
 List pages offer search and pagination where supported. Use the form's search button to apply a search. A blank list can mean no records, a search with no matches, or restricted access.
 
 Actions such as session revocation and review completion show a confirmation dialog. Read the consequence before choosing **Confirm change**. **Cancel** leaves the action unapplied.
+
+### My Calendar and external calendars
+
+Open **Workspace → My Calendar** to manage your personal events and view assigned task and approval deadlines. After an administrator configures the provider apps in **Integration & API Management**, connect your own Google Calendar or Outlook account from this page. Personal events sync in both directions; task and approval deadlines are published from the ERP and remain ERP-controlled. Choose **Sync now** for an immediate update, or rely on the five-minute scheduler when the site's Laravel scheduler is running. Disconnecting preserves your ERP events but does not remove existing provider-side events. See the [Workspace guide](../module-one-workspace.md#my-calendar) and [Integration & API guide](../module-twenty-one.md#google-calendar-and-outlook-sync) for setup and limits.
 
 ## Roles and access
 
@@ -384,6 +390,8 @@ The CRM and Customer Management top-level menu now brings these lead workflows t
 
 **Status:** Installed. Open Commercial → **CRM leads**. All lead lists, reports, imports, duplicate candidates and actions use your active organization and record-access scope.
 
+Facebook Lead Ads submissions can be imported automatically after an Administrator configures the Meta app and an authorized user connects a Page to its ERP organization. Google Ads Lead Form submissions can be imported through a configured Google webhook, and WhatsApp Business creates one CRM lead on a contact's first inbound message for each mapped number. LinkedIn Lead Sync and Snapchat Lead Ads can also create CRM leads after their provider credentials and webhook subscriptions are configured. Open **Administration → Integration & API Management → Connector settings** and select a connector card to open its setup dialog. Connectors are grouped into Lead Capture, CRM Import, Analytics & Reporting, and Platform & API; administrators can grant role-specific view and manage permissions under **Administration → Roles and Permissions**. Shared app credentials remain super-administrator-only. The **Social Media Settings** link now opens Connector settings directly. Provider setup, HTTPS requirements, and limitations are described in the [Social Media Management guide](../module-three-social-media.md). None of these imports automatically grants email or SMS marketing consent.
+
 ### Capture a lead
 
 1. Choose **Capture lead**.
@@ -637,7 +645,7 @@ Custom reports support approved fields, grouping, measures and filters. CSV file
 
 ## Modules 20–22 — Cross-cutting operations
 
-Modules 20–22 are installed locally. Follow their respective [Module 20](../module-twenty.md), [Module 21](../module-twenty-one.md), and [Module 22](../module-twenty-two.md) guides for enabled features and boundaries. Backup creation/restoration, continuous host monitoring and approved retention policy remain operator responsibilities.
+Modules 20–22 are installed locally. Follow their respective [Module 20](../module-twenty.md), [Module 21](../module-twenty-one.md), and [Module 22](../module-twenty-two.md) guides for enabled features and boundaries. Integration & API Management separates connector status, connector setup, registry, API tokens, and health history into their own pages. Connector settings includes the Facebook, Google Ads, WhatsApp, LinkedIn and Snapchat lead connectors, read-only Google Analytics 4 reporting, and a manual one-way HubSpot contact import. Google and HubSpot OAuth setup is restricted to super administrators for shared app credentials, with organization-scoped connections. Microsoft Webmaster reporting is deferred until Microsoft documents a current REST reporting contract; its legacy SOAP/POX APIs were retired in August 2026. Facebook has a read-only Page credential check; the other lead connectors display local configuration and do not confirm external webhook delivery. Backup creation/restoration, continuous host monitoring and approved retention policy remain operator responsibilities.
 
 ## Daily and periodic routines
 

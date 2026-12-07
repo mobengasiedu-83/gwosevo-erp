@@ -6,6 +6,8 @@ Open **Administration** from the signed-in navigation. Access requires an active
 
 ERP forms share standard field, label, focus, validation and button styling. Their field arrangement remains specific to the task, and multi-column layouts adapt to narrow screens. Read the field labels and validation messages before saving configuration or reference data.
 
+Workspace pages use a subtle green and warm neutral background behind white cards; the tint is decorative and does not change the configured brand accent or printed output.
+
 | Area | Implemented behavior |
 | --- | --- |
 | General | Company name, contact details, address, presentation time zone and date format |

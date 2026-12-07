@@ -79,7 +79,7 @@ class WorkspaceNavigation
                 ['label' => 'Approval Workflows', 'route' => 'social.approvals', 'match' => 'social.approvals', 'icon' => 'check'],
                 ['label' => 'Social Analytics', 'route' => 'social.analytics', 'match' => 'social.analytics', 'icon' => 'chart'],
                 ['label' => 'Automation Rules', 'route' => 'social.automation', 'match' => 'social.automation', 'icon' => 'settings'],
-                ['label' => 'Social Media Settings', 'route' => 'social.settings', 'match' => 'social.settings', 'icon' => 'settings'],
+                ...((! app(Modules::class)->enabled('integrations') && $user->can('social.settings.manage')) ? [['label' => 'Social Media Settings', 'route' => 'social.settings', 'match' => 'social.settings', 'icon' => 'settings']] : []),
             ];
         }
         if (app(Modules::class)->enabled('hr') && $user->can('hr.view')) {
@@ -240,13 +240,55 @@ class WorkspaceNavigation
                 ['label' => 'Permissions', 'route' => 'identity.roles.index', 'parameters' => ['section' => 'permissions'], 'match' => 'identity.roles.*', 'icon' => 'key'],
                 ...((app(Modules::class)->enabled('automation') && $user->canAny(['automation.view', 'automation.approve', 'automation.manage'])) ? [['label' => 'Approvals', 'route' => 'automation.index', 'match' => 'automation.*', 'icon' => 'check']] : [['label' => 'Approvals', 'route' => 'workspace.approvals.index', 'match' => 'workspace.approvals.*', 'icon' => 'check']]),
                 ...((app(Modules::class)->enabled('automation') && $user->canAny(['automation.view', 'automation.approve', 'automation.manage'])) ? [['label' => 'Notifications', 'route' => 'automation.index', 'match' => 'automation.*', 'icon' => 'bell']] : [['label' => 'Notifications', 'route' => 'workspace.notifications.index', 'match' => 'workspace.notifications.*', 'icon' => 'bell']]),
-                ...((app(Modules::class)->enabled('integrations') && $user->canAny(['integrations.view', 'integrations.manage', 'integrations.tokens.manage', 'integrations.health.check'])) ? [['label' => 'Integrations', 'route' => 'integrations.index', 'match' => 'integrations.*', 'icon' => 'key']] : []),
                 ['label' => 'Settings', 'route' => 'admin.index', 'match' => 'admin.*', 'icon' => 'settings'],
                 ['label' => 'Audit', 'route' => 'identity.activity', 'match' => 'identity.activity', 'icon' => 'activity'],
                 ...((app(Modules::class)->enabled('security') && $user->canAny(['security.view', 'security.manage', 'security.incidents.manage', 'security.backups.manage', 'security.retention.manage'])) ? [['label' => 'Backup & Monitoring', 'route' => 'security-center.index', 'match' => 'security-center.*', 'icon' => 'shield']] : []),
             ];
         }
         $groups['Workspace'][] = ['label' => 'My Profile', 'route' => 'workspace.profile.edit', 'match' => 'workspace.profile.*', 'icon' => 'users'];
+
+        $integrationPagePermissions = [
+            'integrations.view',
+            'integrations.manage',
+            'integrations.tokens.manage',
+            'integrations.health.check',
+            'social.settings.manage',
+            'integrations.category.lead_capture.view',
+            'integrations.category.lead_capture.manage',
+            'integrations.category.crm_import.view',
+            'integrations.category.crm_import.manage',
+            'integrations.category.analytics.view',
+            'integrations.category.analytics.manage',
+            'integrations.category.platform_api.view',
+            'integrations.category.platform_api.manage',
+        ];
+        if (app(Modules::class)->enabled('integrations')
+            && ($user->isSuperAdmin() || $user->canAny($integrationPagePermissions))) {
+            $integrationLinks = [
+                ['label' => 'Status overview', 'route' => 'integrations.sections', 'parameters' => ['section' => 'status'], 'match' => 'integrations.*', 'icon' => 'grid', 'default' => true],
+                ['label' => 'Connector settings', 'route' => 'integrations.sections', 'parameters' => ['section' => 'connectors'], 'match' => 'integrations.*', 'icon' => 'settings'],
+            ];
+            $categoryPermissions = [
+                'integrations.category.lead_capture.view',
+                'integrations.category.lead_capture.manage',
+                'integrations.category.crm_import.view',
+                'integrations.category.crm_import.manage',
+                'integrations.category.analytics.view',
+                'integrations.category.analytics.manage',
+                'integrations.category.platform_api.view',
+                'integrations.category.platform_api.manage',
+            ];
+            $hasCategoryGrants = $user->canAny($categoryPermissions);
+            $canViewPlatformApi = $user->isSuperAdmin()
+                || $user->canAny(['integrations.manage', 'integrations.category.platform_api.view', 'integrations.category.platform_api.manage'])
+                || (! $hasCategoryGrants && $user->canAny(['integrations.view', 'integrations.tokens.manage', 'integrations.health.check']));
+            if ($canViewPlatformApi) {
+                $integrationLinks[] = ['label' => 'Integration registry', 'route' => 'integrations.sections', 'parameters' => ['section' => 'registry'], 'match' => 'integrations.*', 'icon' => 'file'];
+                $integrationLinks[] = ['label' => 'API tokens', 'route' => 'integrations.sections', 'parameters' => ['section' => 'api-tokens'], 'match' => 'integrations.*', 'icon' => 'key'];
+                $integrationLinks[] = ['label' => 'Health history', 'route' => 'integrations.sections', 'parameters' => ['section' => 'health'], 'match' => 'integrations.*', 'icon' => 'activity'];
+            }
+            $groups['Integration & API Management'] = $integrationLinks;
+        }
 
         foreach ([
             'Customer Experience' => 'customer-experience',
@@ -265,7 +307,7 @@ class WorkspaceNavigation
             }
         }
 
-        $order = ['Workspace', 'CRM & Customer Management', 'Social Media Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Administration'];
+        $order = ['Workspace', 'CRM & Customer Management', 'Social Media Management', 'Integration & API Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Administration'];
         $orderedGroups = [];
 
         foreach ($order as $group) {

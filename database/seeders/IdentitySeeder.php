@@ -25,7 +25,10 @@ class IdentitySeeder extends Seeder
         $knowledgePermissions = ['knowledge.search','knowledge.spaces.manage','knowledge.members.manage','knowledge.articles.create','knowledge.articles.edit','knowledge.articles.review','knowledge.articles.publish','knowledge.articles.archive','knowledge.documents.view','knowledge.documents.upload','knowledge.ai.ask','knowledge.feedback','knowledge.analytics.view','knowledge.sync.manage'];
         $reportPermissions = ['reports.dashboard.view','reports.custom.manage','reports.schedules.manage','reports.kpis.manage'];
         $automationPermissions = ['automation.view','automation.approve','automation.manage'];
-        $integrationPermissions = ['integrations.view','integrations.manage','integrations.tokens.manage','integrations.health.check'];
+        $integrationCategoryPermissions = collect(['lead_capture', 'crm_import', 'analytics', 'platform_api'])
+            ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
+            ->all();
+        $integrationPermissions = ['integrations.view','integrations.manage','integrations.tokens.manage','integrations.health.check', ...$integrationCategoryPermissions];
         $securityPermissions = ['security.view','security.manage','security.incidents.manage','security.backups.manage','security.retention.manage'];
         $commercialPermissions = ['commercial.view', 'commercial.prices.manage', 'commercial.prices.approve', 'commercial.discounts.view'];
         $permissions = ['leads.view', 'leads.create', 'leads.update', 'leads.archive', 'leads.export', 'leads.approve', 'leads.assign', 'leads.qualify', 'leads.convert', 'leads.disqualify', 'leads.import', 'leads.reports.view', 'leads.rules.manage', 'leads.duplicate.review', 'opportunities.view', 'opportunities.create', 'opportunities.update', 'opportunities.assign', 'opportunities.approve', 'opportunities.catalog.manage', 'opportunities.targets.manage', 'opportunities.reports.view', 'quotes.view', 'quotes.create', 'quotes.update', 'quotes.approve', 'contracts.view', 'contracts.create', 'contracts.update', 'contracts.templates.manage', 'contracts.onboarding.manage', 'contracts.handover', 'contracts.portal.manage', 'calls.view', 'calls.disposition', 'calls.configure', 'calls.dial', 'calls.recordings.view', 'calls.supervise', 'calls.qa.manage', ...$commercialPermissions, ...$ticketPermissions, ...$smsPermissions, ...$marketingPermissions, ...$socialPermissions, ...$hrPermissions, ...$recruitmentPermissions, ...$performancePermissions, ...$attendancePermissions, ...$projectPermissions, ...$financePermissions, ...$procurementPermissions, ...$knowledgePermissions, ...$reportPermissions, ...$automationPermissions, ...$integrationPermissions, ...$securityPermissions];
@@ -39,7 +42,7 @@ class IdentitySeeder extends Seeder
             'Finance' => ['leads.view', 'opportunities.view', 'opportunities.approve', 'opportunities.reports.view', 'quotes.view', 'quotes.approve', 'contracts.view', 'commercial.view', 'commercial.prices.approve', 'commercial.discounts.view'],
             'Procurement' => $procurementPermissions,
             'Knowledge Manager' => $knowledgePermissions,
-            'Social Media Manager' => [...$socialPermissions, 'leads.view', 'leads.create'],
+            'Social Media Manager' => [...$socialPermissions, 'leads.view', 'leads.create', 'integrations.category.lead_capture.view', 'integrations.category.lead_capture.manage'],
             'Read Only' => ['leads.view', 'opportunities.view'],
             'Support' => ['calls.view', 'calls.disposition'],
             'Operations' => ['leads.view', 'calls.view', 'calls.disposition', 'calls.supervise', 'contracts.view', 'contracts.onboarding.manage', 'contracts.handover'],
@@ -55,7 +58,7 @@ class IdentitySeeder extends Seeder
             'Sales' => ['commercial.view', 'commercial.prices.manage', 'commercial.discounts.view', 'opportunities.catalog.manage', 'opportunities.targets.manage'],
             'Finance' => ['commercial.view', 'commercial.prices.approve', 'commercial.discounts.view'],
             'Knowledge Manager' => $knowledgePermissions,
-            'Social Media Manager' => [...$socialPermissions, 'leads.view', 'leads.create'],
+            'Social Media Manager' => [...$socialPermissions, 'leads.view', 'leads.create', 'integrations.category.lead_capture.view', 'integrations.category.lead_capture.manage'],
             'Support' => ['tickets.view', 'tickets.create', 'tickets.update', 'tickets.assign', 'tickets.reply', 'tickets.internal', 'tickets.manage', 'tickets.reports', 'tickets.portal'],
             'Operations' => ['tickets.view', 'tickets.create', 'tickets.update', 'tickets.assign', 'tickets.reply', 'tickets.internal', 'tickets.reports', 'projects.view','projects.tasks.manage','projects.tasks.assign','projects.comments','projects.attachments','projects.time.manage','projects.reports.view'],
             'Finance' => ['finance.view','finance.invoices.manage','finance.approve','finance.payments.manage','finance.credits.manage','finance.expenses.manage','finance.expenses.approve','finance.budgets.manage','finance.taxes.manage','finance.limits.manage','finance.reports.view','finance.export','finance.recurring.manage'],

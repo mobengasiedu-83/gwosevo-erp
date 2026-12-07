@@ -3,9 +3,29 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\CRM\LeadService;
 use App\Domain\Identity\Entra;
+use App\Domain\Integrations\GoogleAnalyticsReporter;
+use App\Domain\Integrations\HubSpotContactImporter;
+use App\Domain\Integrations\ProviderRequestException;
+use App\Domain\Social\ProviderLeadCapture;
+use App\Models\CalendarSyncAppSetting;
+use App\Models\CalendarSyncConnection;
+use App\Models\FacebookLeadPage;
+use App\Models\FacebookLeadSettings;
+use App\Models\GoogleAnalyticsAppSettings;
+use App\Models\GoogleAnalyticsConnection;
+use App\Models\GoogleAdsLeadSettings;
+use App\Models\HubSpotAppSettings;
+use App\Models\HubSpotConnection;
+use App\Models\LinkedInLeadAppSettings;
+use App\Models\LinkedInLeadSettings;
 use App\Models\PbxConnection;
+use App\Models\SnapchatLeadSettings;
 use App\Models\User;
+use App\Models\WhatsAppBusinessNumber;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -17,19 +37,88 @@ use Throwable;
 class IntegrationController extends Controller
 {
     private const PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom'];
+    private const HEALTH_PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom', 'facebook_lead_ads'];
     private const API_ABILITIES = ['profile:read', 'leads:create', 'tickets:create', 'tickets:reply'];
+    private const CONNECTOR_CATEGORIES = [
+        'lead_capture' => 'Lead Capture',
+        'crm_import' => 'CRM Import',
+        'analytics' => 'Analytics & Reporting',
+        'platform_api' => 'Platform & API',
+    ];
 
     public function index(Request $request, Entra $entra)
     {
+        return $this->renderIndex($request, $entra, 'status');
+    }
+
+    public function section(Request $request, Entra $entra, string $section)
+    {
+        abort_unless(in_array($section, ['status', 'connectors', 'registry', 'api-tokens', 'health'], true), 404);
+
+        return $this->renderIndex($request, $entra, $section);
+    }
+
+    private function renderIndex(Request $request, Entra $entra, string $section)
+    {
         $this->authorizeUser($request, 'integrations.view');
+        $categoryAccess = $this->categoryAccess($request->user());
+        abort_unless(
+            ! in_array($section, ['registry', 'api-tokens', 'health'], true)
+                || $categoryAccess['platform_api']['view'],
+            403
+        );
         $org = (int) $request->user()->active_organization_id;
-        $providers = $this->providerStatus($entra, $org);
+        $providers = collect($this->providerStatus($entra, $org))
+            ->filter(fn ($provider) => $categoryAccess[$provider['category']]['view'])
+            ->values();
+        $googleAnalyticsAppSettings = GoogleAnalyticsAppSettings::query()->find(1);
+        $googleAnalyticsConnections = GoogleAnalyticsConnection::query()->where('organization_id', $org)->orderBy('property_id')->get();
+        $hubSpotAppSettings = HubSpotAppSettings::query()->find(1);
+        $hubSpotConnections = HubSpotConnection::query()->where('organization_id', $org)->whereNotNull('refresh_token')->orderBy('portal_id')->get();
+        $calendarAppSettings = CalendarSyncAppSetting::query()->get()->keyBy('provider');
+        $socialConnectorSettings = $this->socialConnectorSettings($request, $org);
+        $canImportHubSpot = $categoryAccess['crm_import']['manage']
+            && ($request->user()->isSuperAdmin() || $request->user()->can('leads.create'))
+            && app(Modules::class)->enabled('crm');
 
         return view('integrations.index', [
             'organizationId' => $org,
-            'canManage' => $request->user()->isSuperAdmin() || $request->user()->can('integrations.manage'),
-            'canManageTokens' => $request->user()->isSuperAdmin() || $request->user()->can('integrations.tokens.manage'),
+            'section' => $section,
+            'pageTitle' => [
+                'status' => 'Status overview',
+                'connectors' => 'Connector settings',
+                'registry' => 'Integration registry',
+                'api-tokens' => 'API tokens',
+                'health' => 'Health history',
+            ][$section],
+            'pageDescription' => [
+                'status' => 'Review which integrations are configured and what each connection supports.',
+                'connectors' => 'Configure provider applications and organization connections allowed by your role.',
+                'registry' => 'Record provider ownership, credential sources and approved API endpoints.',
+                'api-tokens' => 'Create and revoke scoped API tokens owned by your account.',
+                'health' => 'Review read-only provider checks and API activity for this organization.',
+            ][$section],
+            'canManage' => $categoryAccess['platform_api']['manage'],
+            'canViewPlatformApi' => $categoryAccess['platform_api']['view'],
+            'canManageProviderApps' => $request->user()->isSuperAdmin(),
+            'canImportHubSpot' => $canImportHubSpot,
+            'canManageTokens' => $request->user()->isSuperAdmin()
+                || $request->user()->canAny(['integrations.tokens.manage', 'integrations.category.platform_api.manage']),
             'canCheck' => $request->user()->isSuperAdmin() || $request->user()->can('integrations.health.check'),
+            'canViewSocial' => $categoryAccess['lead_capture']['view'],
+            'canConfigureSocial' => $categoryAccess['lead_capture']['manage'],
+            'canViewAnalytics' => $categoryAccess['analytics']['view'],
+            'canManageAnalytics' => $categoryAccess['analytics']['manage'],
+            'canViewHubSpot' => $categoryAccess['crm_import']['view'],
+            'canManageHubSpot' => $categoryAccess['crm_import']['manage'],
+            'categoryAccess' => $categoryAccess,
+            'connectorCategories' => self::CONNECTOR_CATEGORIES,
+            'googleAnalyticsAppSettings' => $googleAnalyticsAppSettings,
+            'googleAnalyticsConnections' => $googleAnalyticsConnections,
+            'hubSpotAppSettings' => $hubSpotAppSettings,
+            'hubSpotConnections' => $hubSpotConnections,
+            'calendarAppSettings' => $calendarAppSettings,
+            ...$socialConnectorSettings,
             'providers' => $providers,
             'connections' => DB::table('integration_registry as i')->leftJoin('users as u', 'u.id', '=', 'i.owner_id')->where('i.organization_id', $org)->select('i.*', 'u.name as owner_name')->latest('i.updated_at')->get(),
             'users' => User::query()->where('status', 'active')->whereHas('organizations', fn ($q) => $q->where('organizations.id', $org))->orderBy('name')->get(['id', 'name', 'email']),
@@ -42,7 +131,7 @@ class IntegrationController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorizeUser($request, 'integrations.manage');
+        $this->authorizeCategory($request, 'platform_api');
         $org = (int) $request->user()->active_organization_id;
         $data = $request->validate([
             'provider' => ['required', Rule::in(self::PROVIDERS)],
@@ -60,7 +149,7 @@ class IntegrationController extends Controller
 
     public function status(Request $request, int $registry)
     {
-        $this->authorizeUser($request, 'integrations.manage');
+        $this->authorizeCategory($request, 'platform_api');
         $record = DB::table('integration_registry')->where('organization_id', $request->user()->active_organization_id)->where('id', $registry)->first();
         abort_unless($record, 404);
         $next = $record->status === 'active' ? 'inactive' : 'active';
@@ -71,27 +160,371 @@ class IntegrationController extends Controller
 
     public function tokenStore(Request $request)
     {
-        $this->authorizeUser($request, 'integrations.tokens.manage');
+        $this->authorizeTokenManagement($request);
         $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'abilities' => ['required', 'array', 'min:1'], 'abilities.*' => ['required', Rule::in(self::API_ABILITIES)], 'expires_days' => ['required', 'integer', 'min:1', 'max:365']]);
         $token = $request->user()->createToken($data['name'], array_values(array_unique($data['abilities'])), now()->addDays($data['expires_days']));
         Log::channel('integrations')->notice('Scoped API token created.', ['user_id' => $request->user()->id, 'token_id' => $token->accessToken->id, 'abilities' => $token->accessToken->abilities, 'expires_at' => $token->accessToken->expires_at]);
-        return back()->with('new_api_token', $token->plainTextToken)->with('success', 'API token created. Copy it now; it is shown only once.');
+        return redirect()->route('integrations.sections', ['section' => 'api-tokens'])
+            ->with('new_api_token', $token->plainTextToken)
+            ->with('success', 'API token created. Copy it now; it is shown only once.');
     }
 
     public function tokenRevoke(Request $request, int $token)
     {
-        $this->authorizeUser($request, 'integrations.tokens.manage');
+        $this->authorizeTokenManagement($request);
         $accessToken = $request->user()->tokens()->whereKey($token)->firstOrFail();
         $accessToken->delete();
         Log::channel('integrations')->notice('Scoped API token revoked.', ['user_id' => $request->user()->id, 'token_id' => $token]);
         return back()->with('success', 'Your API token was revoked.');
     }
 
+    public function googleAnalyticsAppUpdate(Request $request)
+    {
+        $this->authorizeUser($request, 'integrations.manage');
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $data = $request->validate([
+            'client_id' => ['required', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+        ]);
+        $settings = GoogleAnalyticsAppSettings::query()->find(1);
+        if (! $settings && blank($data['client_secret'] ?? null)) {
+            return back()->withErrors(['client_secret' => 'Enter the Google OAuth client secret to configure the application.']);
+        }
+
+        $settings ??= new GoogleAnalyticsAppSettings(['id' => 1]);
+        $settings->client_id = $data['client_id'];
+        if (filled($data['client_secret'] ?? null)) {
+            $settings->client_secret = $data['client_secret'];
+        }
+        $settings->save();
+        Log::channel('integrations')->notice('Google Analytics OAuth application settings updated.', ['actor_id' => $request->user()->id]);
+
+        return back()->with('success', 'Google Analytics OAuth application settings saved.');
+    }
+
+    public function googleAnalyticsConnectionUpdate(Request $request)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $data = $request->validate(['property_id' => ['required', 'string', 'regex:/^\d{1,32}$/D']]);
+        $org = (int) $request->user()->active_organization_id;
+        $exists = GoogleAnalyticsConnection::query()
+            ->where('organization_id', $org)
+            ->where('property_id', $data['property_id'])
+            ->exists();
+        if ($exists) {
+            return back()->with('success', 'That GA4 property is already connected to this organization.');
+        }
+
+        GoogleAnalyticsConnection::query()->create([
+            'organization_id' => $org,
+            'property_id' => $data['property_id'],
+        ]);
+
+        return back()->with('success', 'Google Analytics property added. Connect its Google account to enable reporting.');
+    }
+
+    public function googleAnalyticsOAuthStart(Request $request)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $appSettings = GoogleAnalyticsAppSettings::query()->find(1);
+        $data = $request->validate(['connection_id' => ['required', 'integer']]);
+        $connection = GoogleAnalyticsConnection::query()
+            ->where('organization_id', $request->user()->active_organization_id)
+            ->findOrFail($data['connection_id']);
+        abort_unless(filled($appSettings?->client_id) && filled($appSettings?->client_secret) && filled($connection?->property_id), 422, 'Configure the Google OAuth application and GA4 property before connecting.');
+
+        $state = Str::random(48);
+        $request->session()->put('integrations.google_analytics.oauth', [
+            'state' => $state,
+            'organization_id' => (int) $request->user()->active_organization_id,
+            'user_id' => (int) $request->user()->id,
+            'connection_id' => (int) $connection->id,
+        ]);
+        $query = http_build_query([
+            'client_id' => $appSettings->client_id,
+            'redirect_uri' => route('integrations.google-analytics.callback'),
+            'response_type' => 'code',
+            'scope' => 'https://www.googleapis.com/auth/analytics.readonly',
+            'access_type' => 'offline',
+            'prompt' => 'consent',
+            'state' => $state,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('https://accounts.google.com/o/oauth2/v2/auth?'.$query);
+    }
+
+    public function googleAnalyticsOAuthCallback(Request $request)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $data = $request->validate([
+            'state' => ['required', 'string', 'max:128'],
+            'code' => ['nullable', 'string', 'max:2048'],
+            'error' => ['nullable', 'string', 'max:100'],
+        ]);
+        $oauthState = $request->session()->pull('integrations.google_analytics.oauth');
+        abort_unless(
+            is_array($oauthState)
+                && is_string($oauthState['state'] ?? null)
+                && hash_equals($oauthState['state'], $data['state'])
+                && (int) ($oauthState['organization_id'] ?? 0) === (int) $request->user()->active_organization_id
+                && (int) ($oauthState['user_id'] ?? 0) === (int) $request->user()->id
+                && is_int($oauthState['connection_id'] ?? null),
+            403,
+            'The Google Analytics authorization state is invalid or expired.'
+        );
+        if (filled($data['error'] ?? null) || blank($data['code'] ?? null)) {
+            return to_route('integrations.sections', ['section' => 'connectors'])->with('warning', 'Google Analytics access was not granted.');
+        }
+
+        $appSettings = GoogleAnalyticsAppSettings::query()->findOrFail(1);
+        try {
+            $response = Http::asForm()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->withOptions(['allow_redirects' => false])
+                ->post('https://oauth2.googleapis.com/token', [
+                    'client_id' => $appSettings->client_id,
+                    'client_secret' => $appSettings->client_secret,
+                    'code' => $data['code'],
+                    'grant_type' => 'authorization_code',
+                    'redirect_uri' => route('integrations.google-analytics.callback'),
+                ]);
+        } catch (ConnectionException $exception) {
+            return $this->providerFailure($request, 'Google Analytics', 'authorization', $exception);
+        }
+
+        if (! $response->successful()) {
+            return $this->providerFailure($request, 'Google Analytics', 'authorization', new ProviderRequestException('Google Analytics', 'authorization', $response->status()));
+        }
+        if (! is_string($response->json('access_token')) || $response->json('access_token') === '') {
+            return $this->providerFailure($request, 'Google Analytics', 'authorization', new ProviderRequestException('Google Analytics', 'authorization'));
+        }
+
+        $connection = GoogleAnalyticsConnection::query()
+            ->where('organization_id', $request->user()->active_organization_id)
+            ->findOrFail($oauthState['connection_id']);
+        $refreshToken = $response->json('refresh_token') ?: $connection->refresh_token;
+        if (! is_string($refreshToken) || $refreshToken === '') {
+            return back()->withErrors(['google_analytics' => 'Google did not return a refresh token. Reconnect and approve offline access.']);
+        }
+        $connection->forceFill(['refresh_token' => $refreshToken, 'connected_at' => now()])->save();
+        Log::channel('integrations')->notice('Google Analytics property connected.', ['organization_id' => $connection->organization_id, 'actor_id' => $request->user()->id]);
+
+        return to_route('integrations.sections', ['section' => 'connectors'])->with('success', 'Google Analytics connected for this organization.');
+    }
+
+    public function googleAnalyticsReport(Request $request, int $connectionId, GoogleAnalyticsReporter $reporter)
+    {
+        $this->authorizeCategory($request, 'analytics', false);
+        $org = (int) $request->user()->active_organization_id;
+        $appSettings = GoogleAnalyticsAppSettings::query()->findOrFail(1);
+        $connection = GoogleAnalyticsConnection::query()->where('organization_id', $org)->findOrFail($connectionId);
+        abort_unless(filled($connection->refresh_token), 422, 'Connect a Google account before requesting a report.');
+
+        try {
+            $report = $reporter->report($appSettings, $connection);
+        } catch (ConnectionException|ProviderRequestException $exception) {
+            return $this->providerFailure($request, 'Google Analytics', 'report', $exception);
+        }
+
+        Log::channel('integrations')->info('Google Analytics read-only report completed.', ['organization_id' => $org, 'property_id' => $connection->property_id, 'actor_id' => $request->user()->id]);
+
+        return back()->with('google_analytics_report', $report)->with('success', 'Google Analytics report loaded.');
+    }
+
+    public function googleAnalyticsDisconnect(Request $request, int $connectionId)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        GoogleAnalyticsConnection::query()->where('organization_id', $request->user()->active_organization_id)->findOrFail($connectionId)->delete();
+
+        return back()->with('success', 'This Google Analytics property connection was removed. Revoke the ERP app in Google Account permissions to revoke provider access as well.');
+    }
+
+    public function hubSpotAppUpdate(Request $request)
+    {
+        $this->authorizeUser($request, 'integrations.manage');
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $data = $request->validate([
+            'client_id' => ['required', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+        ]);
+        $settings = HubSpotAppSettings::query()->find(1);
+        if (! $settings && blank($data['client_secret'] ?? null)) {
+            return back()->withErrors(['client_secret' => 'Enter the HubSpot OAuth client secret to configure the application.']);
+        }
+
+        $settings ??= new HubSpotAppSettings(['id' => 1]);
+        $settings->client_id = $data['client_id'];
+        if (filled($data['client_secret'] ?? null)) {
+            $settings->client_secret = $data['client_secret'];
+        }
+        $settings->save();
+        Log::channel('integrations')->notice('HubSpot OAuth application settings updated.', ['actor_id' => $request->user()->id]);
+
+        return back()->with('success', 'HubSpot OAuth application settings saved.');
+    }
+
+    public function calendarAppUpdate(Request $request, string $provider)
+    {
+        $this->authorizeUser($request, 'integrations.manage');
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        abort_unless(in_array($provider, ['google', 'microsoft'], true), 404);
+        $data = $request->validate([
+            'client_id' => ['required', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+        ]);
+        $settings = CalendarSyncAppSetting::query()->where('provider', $provider)->first();
+        if (! $settings && blank($data['client_secret'] ?? null)) {
+            return back()->withErrors(['client_secret' => 'Enter the OAuth client secret to configure the application.']);
+        }
+
+        $settings ??= new CalendarSyncAppSetting(['provider' => $provider]);
+        $settings->client_id = $data['client_id'];
+        if (filled($data['client_secret'] ?? null)) {
+            $settings->client_secret = $data['client_secret'];
+        }
+        $settings->save();
+        Log::channel('integrations')->notice('External calendar OAuth application settings updated.', [
+            'provider' => $provider,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', ucfirst($provider).' calendar OAuth application settings saved.');
+    }
+
+    public function hubSpotOAuthStart(Request $request)
+    {
+        $this->authorizeCategory($request, 'crm_import');
+        $appSettings = HubSpotAppSettings::query()->find(1);
+        abort_unless(filled($appSettings?->client_id) && filled($appSettings?->client_secret), 422, 'Configure the HubSpot OAuth application before connecting.');
+
+        $state = Str::random(48);
+        $request->session()->put('integrations.hubspot.oauth', [
+            'state' => $state,
+            'organization_id' => (int) $request->user()->active_organization_id,
+            'user_id' => (int) $request->user()->id,
+        ]);
+        $query = http_build_query([
+            'client_id' => $appSettings->client_id,
+            'redirect_uri' => route('integrations.hubspot.callback'),
+            'scope' => 'oauth crm.objects.contacts.read',
+            'state' => $state,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('https://app.hubspot.com/oauth/authorize?'.$query);
+    }
+
+    public function hubSpotOAuthCallback(Request $request)
+    {
+        $this->authorizeCategory($request, 'crm_import');
+        $data = $request->validate([
+            'state' => ['required', 'string', 'max:128'],
+            'code' => ['nullable', 'string', 'max:2048'],
+            'error' => ['nullable', 'string', 'max:100'],
+        ]);
+        $oauthState = $request->session()->pull('integrations.hubspot.oauth');
+        abort_unless(
+            is_array($oauthState)
+                && is_string($oauthState['state'] ?? null)
+                && hash_equals($oauthState['state'], $data['state'])
+                && (int) ($oauthState['organization_id'] ?? 0) === (int) $request->user()->active_organization_id
+                && (int) ($oauthState['user_id'] ?? 0) === (int) $request->user()->id,
+            403,
+            'The HubSpot authorization state is invalid or expired.'
+        );
+        if (filled($data['error'] ?? null) || blank($data['code'] ?? null)) {
+            return to_route('integrations.sections', ['section' => 'connectors'])->with('warning', 'HubSpot access was not granted.');
+        }
+
+        $appSettings = HubSpotAppSettings::query()->findOrFail(1);
+        try {
+            $response = Http::asForm()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->withOptions(['allow_redirects' => false])
+                ->post('https://api.hubapi.com/oauth/v3/token', [
+                    'client_id' => $appSettings->client_id,
+                    'client_secret' => $appSettings->client_secret,
+                    'code' => $data['code'],
+                    'grant_type' => 'authorization_code',
+                    'redirect_uri' => route('integrations.hubspot.callback'),
+                ]);
+        } catch (ConnectionException $exception) {
+            return $this->providerFailure($request, 'HubSpot', 'authorization', $exception);
+        }
+
+        $scopes = $response->json('scopes', []);
+        if (! $response->successful()) {
+            return $this->providerFailure($request, 'HubSpot', 'authorization', new ProviderRequestException('HubSpot', 'authorization', $response->status()));
+        }
+        if (! is_string($response->json('refresh_token'))
+            || $response->json('refresh_token') === ''
+            || ! is_array($scopes)
+            || ! in_array('crm.objects.contacts.read', $scopes, true)
+        ) {
+            return $this->providerFailure($request, 'HubSpot', 'authorization', new ProviderRequestException('HubSpot', 'authorization'));
+        }
+
+        $portalId = $response->json('hub_id');
+        if ((! is_string($portalId) && ! is_int($portalId)) || ! preg_match('/^\d{1,32}$/D', (string) $portalId)) {
+            return $this->providerFailure($request, 'HubSpot', 'authorization', new ProviderRequestException('HubSpot', 'account identity'));
+        }
+        $org = (int) $request->user()->active_organization_id;
+        $portalId = (string) $portalId;
+        $connection = HubSpotConnection::query()->firstOrNew([
+            'organization_id' => $org,
+            'portal_id' => $portalId,
+        ]);
+        $connection->forceFill([
+            'portal_id' => $portalId,
+            'refresh_token' => $response->json('refresh_token'),
+            'connected_at' => now(),
+        ])->save();
+        Log::channel('integrations')->notice('HubSpot account connected.', ['organization_id' => $org, 'portal_id' => $portalId, 'actor_id' => $request->user()->id]);
+
+        return to_route('integrations.sections', ['section' => 'connectors'])->with('success', 'HubSpot connected with read-only contact access.');
+    }
+
+    public function hubSpotImport(Request $request, int $connectionId, HubSpotContactImporter $importer, LeadService $leadService, ProviderLeadCapture $capture)
+    {
+        $this->authorizeCategory($request, 'crm_import');
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->can('leads.create'), 403);
+        if (! app(Modules::class)->enabled('crm')) {
+            return back()->withErrors(['hubspot_import' => 'Enable the CRM module before importing contacts.']);
+        }
+        $org = (int) $request->user()->active_organization_id;
+        $appSettings = HubSpotAppSettings::query()->findOrFail(1);
+        $connection = HubSpotConnection::query()->where('organization_id', $org)->findOrFail($connectionId);
+        $data = $request->validate(['restart' => ['nullable', 'boolean']]);
+        abort_unless(filled($connection->refresh_token), 422, 'Connect HubSpot before importing contacts.');
+        if (\App\Models\CustomField::query()->where('record_type', 'lead')->where('is_active', true)->where('is_required', true)->exists()) {
+            return back()->withErrors(['hubspot_import' => 'HubSpot import does not map required custom CRM lead fields. Configure those fields before importing.']);
+        }
+
+        try {
+            $result = $importer->import($appSettings, $connection, $request->user(), $leadService, $capture, (bool) ($data['restart'] ?? false));
+        } catch (ConnectionException|ProviderRequestException $exception) {
+            return $this->providerFailure($request, 'HubSpot', 'contact import', $exception);
+        }
+
+        Log::channel('integrations')->info('HubSpot contact import completed.', ['organization_id' => $org, 'actor_id' => $request->user()->id, ...$result]);
+
+        return back()->with('hubspot_import', $result)->with('success', 'HubSpot contact import batch completed.');
+    }
+
+    public function hubSpotDisconnect(Request $request, int $connectionId)
+    {
+        $this->authorizeCategory($request, 'crm_import');
+        HubSpotConnection::query()->where('organization_id', $request->user()->active_organization_id)->findOrFail($connectionId)->delete();
+
+        return back()->with('success', 'This HubSpot account connection was removed. Revoke the ERP app in HubSpot to revoke provider access as well.');
+    }
+
     public function health(Request $request, Entra $entra)
     {
         $this->authorizeUser($request, 'integrations.health.check');
         $org = (int) $request->user()->active_organization_id;
-        $data = $request->validate(['provider' => ['required', Rule::in(self::PROVIDERS)], 'registry_id' => ['nullable', 'integer'], 'pbx_profile_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['provider' => ['required', Rule::in(self::HEALTH_PROVIDERS)], 'registry_id' => ['nullable', 'integer'], 'pbx_profile_id' => ['nullable', 'integer']]);
         $registry = null;
         if (! empty($data['registry_id'])) {
             $registry = DB::table('integration_registry')->where('organization_id', $org)->where('id', $data['registry_id'])->first();
@@ -115,6 +548,34 @@ class IntegrationController extends Controller
 
     private function probe(string $provider, ?int $pbxProfileId, int $org, Entra $entra): array
     {
+        if ($provider === 'facebook_lead_ads') {
+            $settings = FacebookLeadSettings::query()->find(1);
+            if (! filled($settings?->app_secret) || ! filled($settings?->webhook_verify_token)) {
+                return ['configuration_missing', 'Administrator Meta app credentials are not configured in Social Media Settings.', null];
+            }
+
+            $page = FacebookLeadPage::query()->where('organization_id', $org)->orderBy('id')->first();
+            if (! $page || ! filled($page->access_token)) {
+                return ['configuration_missing', 'No Facebook Page access credential is configured for this organization.', null];
+            }
+
+            $version = (string) $settings->graph_api_version;
+            if (preg_match('/^v\d+\.\d+$/D', $version) !== 1) {
+                return ['configuration_missing', 'The configured Facebook Graph API version is invalid.', null];
+            }
+
+            $response = Http::acceptJson()
+                ->withToken($page->access_token)
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->withOptions(['allow_redirects' => false])
+                ->get("https://graph.facebook.com/{$version}/me", ['fields' => 'id,name']);
+
+            return $response->successful()
+                ? ['available', 'Meta accepted the configured Page access credential. This check does not verify lead retrieval permissions or webhook delivery.', $response->status()]
+                : ['unavailable', 'Meta Graph API returned HTTP '.$response->status().'. Check the Page credential and app permissions.', $response->status()];
+        }
+
         if ($provider === 'vitalpbx') {
             $base = (string) config('vitalpbx.base_url');
             $key = (string) config('vitalpbx.api_key');
@@ -153,27 +614,176 @@ class IntegrationController extends Controller
         return ['configuration_missing', 'Custom endpoints are recorded in the registry but are not contacted by this health check.', null];
     }
 
+    private function socialConnectorSettings(Request $request, int $org): array
+    {
+        $facebookSettings = FacebookLeadSettings::query()->find(1);
+        $facebookPages = FacebookLeadPage::query()->where('organization_id', $org)->orderBy('page_name')->get(['id', 'page_id', 'page_name']);
+        $discovery = $request->session()->get('social.facebook_discovery_pages', []);
+        $discoveryIsCurrent = ($discovery['organization_id'] ?? null) === $org
+            && ($discovery['user_id'] ?? null) === (int) $request->user()->id;
+        $facebookDiscoveredPages = collect($discoveryIsCurrent ? ($discovery['pages'] ?? []) : [])
+            ->map(fn ($page) => ['page_id' => $page['page_id'], 'page_name' => $page['page_name']])
+            ->reject(fn ($page) => FacebookLeadPage::query()->where('page_id', $page['page_id'])->exists())
+            ->values();
+        $googleAdsSettings = GoogleAdsLeadSettings::query()->where('organization_id', $org)->orderBy('name')->get();
+        $whatsappNumbers = WhatsAppBusinessNumber::query()->where('organization_id', $org)->orderBy('display_phone_number')->get();
+        $linkedinAppSettings = LinkedInLeadAppSettings::query()->find(1);
+        $linkedinSettings = LinkedInLeadSettings::query()->where('organization_id', $org)->orderBy('owner_urn')->get();
+        $snapchatSettings = SnapchatLeadSettings::query()->where('organization_id', $org)->orderBy('ad_account_id')->orderBy('form_name')->get();
+
+        return [
+            'facebookSettings' => $facebookSettings,
+            'facebookAppId' => $facebookSettings?->app_id,
+            'facebookAppConfigured' => filled($facebookSettings?->app_secret),
+            'facebookVerifyConfigured' => filled($facebookSettings?->webhook_verify_token),
+            'facebookGraphApiVersion' => $facebookSettings?->graph_api_version ?? 'v25.0',
+            'facebookPages' => $facebookPages,
+            'facebookDiscoveredPages' => $facebookDiscoveredPages,
+            'facebookWebhookUrl' => route('api.webhooks.facebook.leads.verify'),
+            'facebookOAuthRedirectUri' => route('social.settings.facebook-pages.oauth-callback'),
+            'facebookCanConnect' => filled($facebookSettings?->app_id) && filled($facebookSettings?->app_secret),
+            'canManageFacebookApp' => $request->user()->isSuperAdmin(),
+            'googleAdsSettings' => $googleAdsSettings,
+            'whatsappNumbers' => $whatsappNumbers,
+            'whatsappWebhookUrl' => route('api.webhooks.whatsapp.leads.verify'),
+            'linkedinAppConfigured' => filled($linkedinAppSettings?->app_secret),
+            'linkedinSettings' => $linkedinSettings,
+            'canManageLinkedInApp' => $request->user()->isSuperAdmin(),
+            'snapchatSettings' => $snapchatSettings,
+        ];
+    }
+
     private function providerStatus(Entra $entra, int $org): array
     {
         $pbx = PbxConnection::where('organization_id', $org)->where('driver', 'vitalpbx')->count();
+        $facebookSettings = FacebookLeadSettings::query()->find(1);
+        $facebookPages = FacebookLeadPage::query()->where('organization_id', $org)->count();
+        $facebookConfigured = filled($facebookSettings?->app_secret)
+            && filled($facebookSettings?->webhook_verify_token)
+            && $facebookPages > 0;
+        $googleAdsCount = GoogleAdsLeadSettings::query()->where('organization_id', $org)->count();
+        $whatsappNumbers = WhatsAppBusinessNumber::query()->where('organization_id', $org)->count();
+        $whatsappConfigured = filled($facebookSettings?->app_secret)
+            && filled($facebookSettings?->webhook_verify_token)
+            && $whatsappNumbers > 0;
+        $linkedinSettings = LinkedInLeadSettings::query()->where('organization_id', $org)->get();
+        $linkedinAppSettings = LinkedInLeadAppSettings::query()->find(1);
+        $snapchatSettings = SnapchatLeadSettings::query()->where('organization_id', $org)->get();
+        $googleAnalyticsAppSettings = GoogleAnalyticsAppSettings::query()->find(1);
+        $googleAnalyticsConnections = GoogleAnalyticsConnection::query()->where('organization_id', $org)->get();
+        $hubSpotAppSettings = HubSpotAppSettings::query()->find(1);
+        $hubSpotConnections = HubSpotConnection::query()->where('organization_id', $org)->whereNotNull('refresh_token')->get();
+        $googleCalendarApp = CalendarSyncAppSetting::query()->where('provider', 'google')->first();
+        $microsoftCalendarApp = CalendarSyncAppSetting::query()->where('provider', 'microsoft')->first();
+        $googleCalendarConnections = CalendarSyncConnection::query()->where('organization_id', $org)->where('provider', 'google')->count();
+        $microsoftCalendarConnections = CalendarSyncConnection::query()->where('organization_id', $org)->where('provider', 'microsoft')->count();
+
         return [
-            ['key' => 'vitalpbx', 'name' => 'VitalPBX', 'configured' => (bool) (config('vitalpbx.api_key') && config('vitalpbx.base_url')) || $pbx > 0, 'source' => $pbx ? 'Contact Centre profiles / VITALPBX_API_*' : '.env · VITALPBX_API_*', 'note' => $pbx.' organization PBX profile(s). Health check is a read-only tenants request.'],
-            ['key' => 'txtconnect', 'name' => 'TXTConnect', 'configured' => (bool) (config('services.txtconnect.key') && config('services.txtconnect.sender')), 'source' => '.env · TXTCONNECT_*', 'note' => 'SMS sends and provider responses are handled by Module 09. Health probe sends no SMS.'],
-            ['key' => 'microsoft365', 'name' => 'Microsoft 365 / Entra', 'configured' => $entra->ready(), 'source' => '.env · ENTRA_* and KNOWLEDGE_GRAPH_*', 'note' => 'SSO and approved Graph content use their existing Module 02 and 18 adapters.'],
-            ['key' => 'qdrant', 'name' => 'Qdrant', 'configured' => (bool) (config('knowledge.semantic_enabled') && config('knowledge.qdrant_url')), 'source' => '.env · KNOWLEDGE_QDRANT_*', 'note' => 'Semantic indexing is managed by Module 18. Health check reads collection metadata.'],
-            ['key' => 'ussd', 'name' => 'USSD Manager', 'configured' => false, 'source' => 'Separate USSD Manager', 'note' => 'No request payloads or secrets are sent by this ERP.'],
-            ['key' => 'custom', 'name' => 'Custom API / Webhook', 'configured' => false, 'source' => 'Organization registry', 'note' => 'Registry entries are descriptive; arbitrary URLs are never probed.'],
+            ['category' => 'platform_api', 'key' => 'vitalpbx', 'name' => 'VitalPBX', 'configured' => (bool) (config('vitalpbx.api_key') && config('vitalpbx.base_url')) || $pbx > 0, 'source' => $pbx ? 'Contact Centre profiles / VITALPBX_API_*' : '.env · VITALPBX_API_*', 'note' => $pbx.' organization PBX profile(s). Health check is a read-only tenants request.'],
+            ['category' => 'platform_api', 'key' => 'txtconnect', 'name' => 'TXTConnect', 'configured' => (bool) (config('services.txtconnect.key') && config('services.txtconnect.sender')), 'source' => '.env · TXTCONNECT_*', 'note' => 'SMS sends and provider responses are handled by Module 09. Health probe sends no SMS.'],
+            ['category' => 'platform_api', 'key' => 'microsoft365', 'name' => 'Microsoft 365 / Entra', 'configured' => $entra->ready(), 'source' => '.env · ENTRA_* and KNOWLEDGE_GRAPH_*', 'note' => 'SSO and approved Graph content use their existing Module 02 and 18 adapters.'],
+            ['category' => 'platform_api', 'key' => 'qdrant', 'name' => 'Qdrant', 'configured' => (bool) (config('knowledge.semantic_enabled') && config('knowledge.qdrant_url')), 'source' => '.env · KNOWLEDGE_QDRANT_*', 'note' => 'Semantic indexing is managed by Module 18. Health check reads collection metadata.'],
+            ['category' => 'lead_capture', 'key' => 'facebook_lead_ads', 'name' => 'Facebook Lead Ads', 'configured' => (bool) $facebookConfigured, 'source' => 'Integration & API Management · encrypted app credentials', 'note' => $facebookPages.' Page mapping(s) for this organization. The status check validates a Page credential; it does not fetch leads.'],
+            ['category' => 'lead_capture', 'key' => 'google_ads_lead_forms', 'name' => 'Google Ads Lead Forms', 'configured' => $googleAdsCount > 0, 'source' => 'Integration & API Management · organization webhook keys', 'note' => $googleAdsCount.' webhook connection(s). Test payloads are acknowledged without creating leads.'],
+            ['category' => 'lead_capture', 'key' => 'whatsapp_business', 'name' => 'WhatsApp Business', 'configured' => (bool) $whatsappConfigured, 'source' => 'Integration & API Management · Meta webhook and organization number mappings', 'note' => $whatsappNumbers.' number(s) mapped. First inbound messages create one CRM lead per contact and number.'],
+            ['category' => 'lead_capture', 'key' => 'linkedin_lead_gen', 'name' => 'LinkedIn Lead Gen Forms', 'configured' => (bool) (filled($linkedinAppSettings?->app_secret) && $linkedinSettings->contains(fn ($connection) => filled($connection->access_token) && filled($connection->subscription_id))), 'source' => 'Integration & API Management · encrypted app secret and organization account tokens', 'note' => $linkedinSettings->count().' sponsored account connection(s).'],
+            ['category' => 'lead_capture', 'key' => 'snapchat_lead_ads', 'name' => 'Snapchat Lead Ads', 'configured' => $snapchatSettings->contains(fn ($connection) => filled($connection->integration_id) && filled($connection->webhook_secret)), 'source' => 'Integration & API Management · encrypted organization account credentials', 'note' => $snapchatSettings->count().' form connection(s).'],
+            ['category' => 'analytics', 'key' => 'google_analytics', 'name' => 'Google Analytics 4', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleAnalyticsConnections->contains(fn ($connection) => filled($connection->refresh_token))), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $googleAnalyticsConnections->count().' GA4 property connection(s) · read-only reports for the last 28 complete days.'],
+            ['category' => 'crm_import', 'key' => 'hubspot', 'name' => 'HubSpot CRM', 'configured' => (bool) (filled($hubSpotAppSettings?->client_id) && filled($hubSpotAppSettings?->client_secret) && $hubSpotConnections->isNotEmpty()), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $hubSpotConnections->count().' HubSpot account connection(s) · manual, read-only contact import into ERP leads.'],
+            ['category' => 'platform_api', 'key' => 'google_calendar', 'name' => 'Google Calendar', 'configured' => (bool) (filled($googleCalendarApp?->client_id) && filled($googleCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $googleCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],
+            ['category' => 'platform_api', 'key' => 'microsoft_calendar', 'name' => 'Outlook Calendar', 'configured' => (bool) (filled($microsoftCalendarApp?->client_id) && filled($microsoftCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $microsoftCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],
+            ['category' => 'platform_api', 'key' => 'ussd', 'name' => 'USSD Manager', 'configured' => false, 'source' => 'Separate USSD Manager', 'note' => 'No request payloads or secrets are sent by this ERP.'],
+            ['category' => 'platform_api', 'key' => 'custom', 'name' => 'Custom API / Webhook', 'configured' => false, 'source' => 'Organization registry', 'note' => 'Registry entries are descriptive; arbitrary URLs are never probed.'],
         ];
+    }
+
+    private function providerFailure(
+        Request $request,
+        string $provider,
+        string $operation,
+        ConnectionException|ProviderRequestException $exception
+    ): RedirectResponse {
+        $correlationId = (string) Str::uuid();
+        $httpStatus = $exception instanceof ProviderRequestException ? $exception->httpStatus : null;
+        Log::channel('integrations')->warning('Integration provider request failed.', [
+            'provider' => $provider,
+            'operation' => $operation,
+            'organization_id' => $request->user()->active_organization_id,
+            'actor_id' => $request->user()->id,
+            'correlation_id' => $correlationId,
+            'http_status' => $httpStatus,
+            'exception' => $exception::class,
+        ]);
+        $status = $httpStatus ? ' (HTTP '.$httpStatus.')' : '';
+
+        return back()->withErrors([
+            strtolower(str_replace(' ', '_', $provider)) => $provider.' '.$operation.' failed'.$status.'. Check the provider app permissions and try again. Reference: '.$correlationId,
+        ]);
     }
 
     private function authorizeUser(Request $request, string $permission): void
     {
         abort_unless(app(Modules::class)->enabled('integrations'), 404);
         $user = $request->user();
+        $categoryPermissions = collect(array_keys(self::CONNECTOR_CATEGORIES))
+            ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
+            ->all();
         $permitted = $user && ($permission === 'integrations.view'
-            ? $user->canAny(['integrations.view', 'integrations.manage', 'integrations.tokens.manage', 'integrations.health.check'])
+            ? $user->canAny(['integrations.view', 'integrations.manage', 'integrations.tokens.manage', 'integrations.health.check', 'social.settings.manage', ...$categoryPermissions])
             : $user->can($permission));
         abort_unless($user && ($user->isSuperAdmin() || $permitted), 403);
         abort_unless($user->active_organization_id && $user->canAccessOrganization((int) $user->active_organization_id), 403);
+    }
+
+    private function authorizeCategory(Request $request, string $category, bool $manage = true): void
+    {
+        $this->authorizeUser($request, 'integrations.view');
+        $access = $this->categoryAccess($request->user())[$category] ?? null;
+        abort_unless(
+            isset(self::CONNECTOR_CATEGORIES[$category], $access)
+                && $access[$manage ? 'manage' : 'view'],
+            403
+        );
+    }
+
+    private function authorizeTokenManagement(Request $request): void
+    {
+        $this->authorizeUser($request, 'integrations.view');
+        abort_unless(
+            $request->user()->isSuperAdmin()
+                || $request->user()->canAny(['integrations.tokens.manage', 'integrations.category.platform_api.manage']),
+            403
+        );
+    }
+
+    private function categoryAccess(User $user): array
+    {
+        $categoryPermissionNames = collect(array_keys(self::CONNECTOR_CATEGORIES))
+            ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
+            ->all();
+        $hasCategoryGrants = $user->canAny($categoryPermissionNames);
+        $globalView = $user->canAny(['integrations.view', 'integrations.manage']);
+        $globalManage = $user->can('integrations.manage');
+
+        $access = [];
+        foreach (array_keys(self::CONNECTOR_CATEGORIES) as $category) {
+            $manage = $user->isSuperAdmin()
+                || $globalManage
+                || $user->can("integrations.category.{$category}.manage")
+                || (! $hasCategoryGrants && $category === 'lead_capture' && $user->can('social.settings.manage'));
+            $legacyCategoryView = ! $hasCategoryGrants && (
+                $globalView
+                || ($category === 'lead_capture' && $user->can('social.settings.manage'))
+                || ($category === 'platform_api' && $user->canAny(['integrations.tokens.manage', 'integrations.health.check']))
+            );
+            $access[$category] = [
+                'view' => $manage
+                    || $user->can("integrations.category.{$category}.view")
+                    || $legacyCategoryView,
+                'manage' => $manage,
+            ];
+        }
+
+        return $access;
     }
 }

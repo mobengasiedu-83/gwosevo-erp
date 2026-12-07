@@ -18,8 +18,10 @@ Installed in the existing application on 17 October 2026 against the supplied Mo
 1. Create legal entities and operating organizations. Existing organizations remain usable without inventing legal-registration data; link them to legal entities when that information is available.
 2. Grant organization memberships through **Users & access**. Account creation continues to use invitations; structure setup never creates or resets passwords.
 3. Add departments, branches, teams, positions and cost centres inside an organization. Managers and supervisors must be active organization members.
-4. Open **People & chart → Edit assignment** to set the member's department, team, branch, position, reporting manager, approval manager and cost split. Save to reveal additional allocation rows if needed.
+4. Open **People & chart → Edit assignment** to set the member's department, team, branch, position, reporting manager, approval manager and cost split. Cost-centre fields are grouped below the assignment fields, with at least three rows and an extra blank row when needed. Use **Save assignments** to save or **Cancel** to return without saving. Organization navigation links use a consistent responsive grid so the final link does not wrap alone on a separate row.
 5. Review reporting and approval charts. An omitted approval manager uses the reporting manager. These are organizational authority lines; future purchasing/finance modules implement their own approval steps.
+
+Organization catalog search labels appear above the search field, with the **Search** button aligned beside the field. The same field and button sizing is used across workspace pages.
 
 Cost splits are optional. If supplied, distinct active cost centres must total exactly 100%, calculated in integer hundredths. Cost/revenue classification and budgets are organizational allocation metadata; they do not post accounting transactions or implement the future finance module.
 

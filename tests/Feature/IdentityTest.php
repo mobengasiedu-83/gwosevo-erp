@@ -69,6 +69,17 @@ class IdentityTest extends TestCase
         return Lead::create(['organization_id' => $this->organization->id, 'reference' => 'TEST-'.Str::uuid(), 'first_name' => 'Synthetic', 'last_name' => 'Lead', 'owner_id' => $owner->id, 'created_by' => $owner->id]);
     }
 
+    public function test_logout_supports_post_and_direct_get_requests(): void
+    {
+        $this->actingAsVerified($this->admin)
+            ->post('/logout')
+            ->assertRedirect('/login');
+
+        $this->actingAsVerified($this->admin)
+            ->get('/logout')
+            ->assertRedirect('/login');
+    }
+
     public function test_login_keeps_existing_password_and_requires_admin_enrollment(): void
     {
         $hash = $this->admin->password;

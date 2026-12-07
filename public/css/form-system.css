@@ -1,5 +1,5 @@
-/* Application-wide form controls. Layout remains owned by each screen's form/grid class. */
-form label {
+/* Shared application form controls and responsive layout primitives. */
+form label:not(:where(.sr-only, .visually-hidden, .hidden, [hidden], [aria-hidden="true"])):not(:has(input[type="checkbox"], input[type="radio"])) {
     display: grid;
     align-content: start;
     gap: 7px;
@@ -9,8 +9,7 @@ form label {
     font-weight: 600;
     line-height: 1.45;
 }
-form label:has(input[type="checkbox"]),
-form label:has(input[type="radio"]) {
+form label:not(:where(.sr-only, .visually-hidden, .hidden, [hidden], [aria-hidden="true"])):has(input[type="checkbox"], input[type="radio"]) {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -89,4 +88,160 @@ form small, form .help { color: #817889; font-size: 11px; font-weight: 400; }
 
 @media (max-width: 640px) {
     form :is(button, input[type="submit"], input[type="button"], .button, .workspace-action) { max-width: 100%; }
+}
+
+.workspace-content .button:not(.button-small),
+.workspace-content .workspace-action:not(.workspace-action--compact) { min-height: 44px; vertical-align: middle; }
+.workspace-content form :is(button, input[type="submit"], input[type="button"]):not(.button-small) { min-height: 44px; }
+.workspace-content > .page-heading { align-items: flex-start; }
+.workspace-content > .page-heading > :is(.button, .workspace-action) { flex: 0 0 auto; }
+.workspace-content > .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    margin: 0 0 24px;
+}
+.workspace-content > .tabs > a {
+    justify-content: flex-start;
+    min-width: 0;
+    min-height: 40px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    line-height: 1.35;
+    white-space: normal;
+}
+.workspace-content .section-heading > form {
+    display: grid;
+    grid-template-columns: minmax(150px, 190px) auto;
+    align-items: end;
+    gap: 4px 8px;
+    margin: 0;
+}
+.workspace-content .section-heading > form > label:not(.sr-only) { grid-column: 1; grid-row: 1; }
+.workspace-content .section-heading > form > select { grid-column: 1; width: 100%; }
+.workspace-content .section-heading > form:has(> button) > select { grid-row: 2; }
+.workspace-content .section-heading > form > :is(button, .button, .workspace-action) { grid-column: 2; grid-row: 2; min-height: 44px; }
+.workspace-content .toolbar {
+    display: grid;
+    grid-template-columns: minmax(200px, 300px) auto;
+    grid-template-rows: auto auto;
+    align-items: end;
+    gap: 4px 8px;
+}
+.workspace-content .toolbar > label { grid-column: 1; grid-row: 1; }
+.workspace-content .toolbar > input { grid-column: 1; grid-row: 2; width: 100%; min-width: 0; }
+.workspace-content .toolbar > :is(button, .button, .workspace-action) { grid-column: 2; grid-row: 2; min-height: 44px; }
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) > form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) > :is(button, .button, .workspace-action),
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) > form > :is(button, .button, .workspace-action) {
+    flex: 0 0 auto;
+    min-height: 44px;
+}
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) > .button-small,
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) > form > .button-small {
+    min-height: 34px;
+}
+
+.workspace-content form label:not(:where(.sr-only, .visually-hidden, .hidden, [hidden], [aria-hidden="true"])):not(:has(input[type="checkbox"], input[type="radio"])) {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    min-width: 0;
+    color: #5e5665;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.workspace-content form label:not(:where(.sr-only, .visually-hidden, .hidden, [hidden], [aria-hidden="true"])):has(input[type="checkbox"], input[type="radio"]) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    font-weight: 500;
+}
+.workspace-content form :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]):not([type="color"]):not([type="range"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 13px;
+    border: 1px solid #dedbe3;
+    border-radius: 9px;
+    background: #fff;
+    color: #403a46;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.45;
+    box-shadow: 0 1px 2px rgba(32, 25, 40, .035);
+}
+.workspace-content form textarea { min-height: 112px; }
+.workspace-content form select { padding-right: 34px; }
+.workspace-content form select[multiple] { min-height: 112px; padding: 8px; }
+.workspace-content form :is(input, textarea)::placeholder { color: #918a96; font-size: inherit; opacity: 1; }
+.workspace-content form :is(.grid-form, .form-grid):not(:where(.hidden, [hidden])),
+.workspace-content form:is(.grid-form, .form-grid):not(:where(.hidden, [hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 20px;
+}
+.workspace-content form .field:not(:where(.hidden, [hidden])) {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    min-width: 0;
+}
+.workspace-content form:is(.stack-form):not(:where(.hidden, [hidden])),
+.workspace-content form .stack-form:not(:where(.hidden, [hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+.workspace-content .connector-dialog-body .form-grid { align-items: end; }
+.workspace-content form .form-section {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #ece9ef;
+}
+.workspace-content form .form-section-heading { margin-bottom: 16px; }
+.workspace-content form .form-section-heading h2 { margin: 0 0 5px; }
+.workspace-content form .form-section-heading p { margin: 0; color: #817889; font-size: 12px; line-height: 1.6; }
+.workspace-content form .form-actions:not(:where(.hidden, [hidden])) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+@media (max-width: 640px) {
+    .workspace-content .toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+    .workspace-content > .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workspace-content form :is(.grid-form, .form-grid):not(:where(.hidden, [hidden])),
+    .workspace-content form:is(.grid-form, .form-grid):not(:where(.hidden, [hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .workspace-content form :is(.grid-form, .form-grid):not(:where(.hidden, [hidden])) > .wide { grid-column: auto; }
+    .workspace-content form .form-actions:not(:where(.hidden, [hidden])) { align-items: stretch; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+    .workspace-content > .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+    .workspace-content > .tabs { grid-template-columns: minmax(0, 1fr); }
 }

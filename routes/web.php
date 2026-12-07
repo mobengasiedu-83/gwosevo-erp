@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ReferenceTransferController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Controllers\CalendarSyncController;
 use App\Http\Controllers\GroupOverviewController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\CrmWorkspaceController;
@@ -57,7 +58,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:6,1');
 });
 Route::middleware('auth')->group(function () {
-    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    Route::match(['get', 'post'], '/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/user-manual', UserManualController::class)->name('user-manual');
     Route::get('/user-manual/images/{filename}', [UserManualController::class, 'image'])
         ->where('filename', '[A-Za-z0-9_-]+\.svg')
@@ -72,7 +73,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/approvals', [WorkspaceController::class, 'approvals'])->name('approvals.index');
         Route::get('/calendar', [WorkspaceController::class, 'calendar'])->name('calendar.index');
         Route::post('/calendar', [WorkspaceController::class, 'calendarStore'])->name('calendar.store');
+        Route::put('/calendar/{event}', [WorkspaceController::class, 'calendarUpdate'])->whereNumber('event')->name('calendar.update');
         Route::delete('/calendar/{event}', [WorkspaceController::class, 'calendarDestroy'])->whereNumber('event')->name('calendar.destroy');
+        Route::post('/calendar/connect/{provider}', [CalendarSyncController::class, 'connect'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:6,1')->name('calendar.connect');
+        Route::get('/calendar/callback/{provider}', [CalendarSyncController::class, 'callback'])->whereIn('provider', ['google', 'microsoft'])->middleware('throttle:12,1')->name('calendar.callback');
+        Route::post('/calendar/connections/{connection}/sync', [CalendarSyncController::class, 'sync'])->whereNumber('connection')->middleware('throttle:4,1')->name('calendar.sync');
+        Route::delete('/calendar/connections/{connection}', [CalendarSyncController::class, 'disconnect'])->whereNumber('connection')->name('calendar.disconnect');
         Route::get('/notifications', [WorkspaceController::class, 'notifications'])->name('notifications.index');
         Route::get('/notifications/feed', [WorkspaceController::class, 'notificationFeed'])->name('notifications.feed');
         Route::post('/notifications/{notification}/read', [WorkspaceController::class, 'notificationRead'])->name('notifications.read');
@@ -105,6 +111,21 @@ Route::middleware('auth')->group(function () {
     });
     Route::prefix('integrations')->name('integrations.')->group(function () {
         Route::get('/', [IntegrationController::class, 'index'])->name('index');
+        Route::get('/{section}', [IntegrationController::class, 'section'])
+            ->whereIn('section', ['status', 'connectors', 'registry', 'api-tokens', 'health'])
+            ->name('sections');
+        Route::put('/calendar/{provider}/application', [IntegrationController::class, 'calendarAppUpdate'])->whereIn('provider', ['google', 'microsoft'])->name('calendar.application.update');
+        Route::put('/google-analytics/application', [IntegrationController::class, 'googleAnalyticsAppUpdate'])->name('google-analytics.application.update');
+        Route::put('/google-analytics/connection', [IntegrationController::class, 'googleAnalyticsConnectionUpdate'])->name('google-analytics.connection.update');
+        Route::post('/google-analytics/connect', [IntegrationController::class, 'googleAnalyticsOAuthStart'])->middleware('throttle:6,1')->name('google-analytics.connect');
+        Route::get('/google-analytics/callback', [IntegrationController::class, 'googleAnalyticsOAuthCallback'])->middleware('throttle:12,1')->name('google-analytics.callback');
+        Route::post('/google-analytics/report/{connectionId}', [IntegrationController::class, 'googleAnalyticsReport'])->whereNumber('connectionId')->middleware('throttle:6,1')->name('google-analytics.report');
+        Route::delete('/google-analytics/connection/{connectionId}', [IntegrationController::class, 'googleAnalyticsDisconnect'])->whereNumber('connectionId')->name('google-analytics.disconnect');
+        Route::put('/hubspot/application', [IntegrationController::class, 'hubSpotAppUpdate'])->name('hubspot.application.update');
+        Route::post('/hubspot/connect', [IntegrationController::class, 'hubSpotOAuthStart'])->middleware('throttle:6,1')->name('hubspot.connect');
+        Route::get('/hubspot/callback', [IntegrationController::class, 'hubSpotOAuthCallback'])->middleware('throttle:12,1')->name('hubspot.callback');
+        Route::post('/hubspot/import/{connectionId}', [IntegrationController::class, 'hubSpotImport'])->whereNumber('connectionId')->middleware('throttle:6,1')->name('hubspot.import');
+        Route::delete('/hubspot/connection/{connectionId}', [IntegrationController::class, 'hubSpotDisconnect'])->whereNumber('connectionId')->name('hubspot.disconnect');
         Route::post('/registry', [IntegrationController::class, 'store'])->name('registry.store');
         Route::put('/registry/{registry}/status', [IntegrationController::class, 'status'])->whereNumber('registry')->name('registry.status');
         Route::post('/health-check', [IntegrationController::class, 'health'])->middleware('throttle:6,1')->name('health');
@@ -347,6 +368,23 @@ Route::middleware('auth')->group(function () {
         Route::post('/automation', [SocialMediaController::class, 'ruleStore'])->name('automation.store');
         Route::get('/settings', [SocialMediaController::class, 'settings'])->name('settings');
         Route::put('/settings', [SocialMediaController::class, 'settingsUpdate'])->name('settings.update');
+        Route::put('/settings/facebook-app', [SocialMediaController::class, 'facebookSettingsUpdate'])->name('settings.facebook-app.update');
+        Route::delete('/settings/facebook-app', [SocialMediaController::class, 'facebookSettingsDestroy'])->name('settings.facebook-app.destroy');
+        Route::get('/settings/facebook-pages/connect', [SocialMediaController::class, 'facebookConnect'])->middleware('throttle:10,1')->name('settings.facebook-pages.oauth-start');
+        Route::get('/settings/facebook-pages/callback', [SocialMediaController::class, 'facebookCallback'])->middleware('throttle:10,1')->name('settings.facebook-pages.oauth-callback');
+        Route::post('/settings/facebook-pages/connect', [SocialMediaController::class, 'facebookConnectPage'])->name('settings.facebook-pages.oauth-store');
+        Route::post('/settings/facebook-pages', [SocialMediaController::class, 'facebookPageStore'])->name('settings.facebook-pages.store');
+        Route::put('/settings/facebook-pages/{pageId}', [SocialMediaController::class, 'facebookPageUpdate'])->whereNumber('pageId')->name('settings.facebook-pages.update');
+        Route::delete('/settings/facebook-pages/{pageId}', [SocialMediaController::class, 'facebookPageDestroy'])->whereNumber('pageId')->name('settings.facebook-pages.destroy');
+        Route::put('/settings/google-ads', [SocialMediaController::class, 'googleAdsSettingsUpdate'])->name('settings.google-ads.update');
+        Route::delete('/settings/google-ads/{connectionId}', [SocialMediaController::class, 'googleAdsSettingsDestroy'])->whereNumber('connectionId')->name('settings.google-ads.destroy');
+        Route::post('/settings/whatsapp-business/numbers', [SocialMediaController::class, 'whatsappNumberStore'])->name('settings.whatsapp-business.numbers.store');
+        Route::delete('/settings/whatsapp-business/numbers/{numberId}', [SocialMediaController::class, 'whatsappNumberDestroy'])->whereNumber('numberId')->name('settings.whatsapp-business.numbers.destroy');
+        Route::put('/settings/linkedin-app', [SocialMediaController::class, 'linkedInAppSettingsUpdate'])->name('settings.linkedin-app.update');
+        Route::put('/settings/linkedin-leads', [SocialMediaController::class, 'linkedInSettingsUpdate'])->name('settings.linkedin-leads.update');
+        Route::delete('/settings/linkedin-leads/{connectionId}', [SocialMediaController::class, 'linkedInSettingsDestroy'])->whereNumber('connectionId')->name('settings.linkedin-leads.destroy');
+        Route::put('/settings/snapchat-leads', [SocialMediaController::class, 'snapchatSettingsUpdate'])->name('settings.snapchat-leads.update');
+        Route::delete('/settings/snapchat-leads/{connectionId}', [SocialMediaController::class, 'snapchatSettingsDestroy'])->whereNumber('connectionId')->name('settings.snapchat-leads.destroy');
     });
     Route::prefix('hr')->name('hr.')->group(function () {
         Route::get('/', [HrController::class, 'index'])->name('index');

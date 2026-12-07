@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\CalendarSyncConnection;
+use App\Models\CalendarSyncAppSetting;
 use App\Notifications\WorkspaceTaskAssignedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -181,6 +183,20 @@ class WorkspaceController extends Controller
                 $event->kind = 'personal';
                 return $event;
             });
+        $calendarConnections = CalendarSyncConnection::query()->where('organization_id', $organization->id)
+            ->where('user_id', $userId)->get()->keyBy('provider');
+        $calendarApps = CalendarSyncAppSetting::query()->get()->keyBy('provider');
+        if ($events->isNotEmpty()) {
+            $externalProviders = DB::table('calendar_event_sync_mappings as mappings')
+                ->join('calendar_sync_connections as connections', 'connections.id', '=', 'mappings.connection_id')
+                ->whereIn('mappings.local_event_id', $events->pluck('id'))
+                ->where('connections.organization_id', $organization->id)
+                ->where('connections.user_id', $userId)
+                ->pluck('connections.provider', 'mappings.local_event_id');
+            $events->each(function ($event) use ($externalProviders) {
+                $event->external_provider = $externalProviders[$event->id] ?? null;
+            });
+        }
         $taskDeadlines = DB::table('workspace_tasks')->where('organization_id', $organization->id)
             ->where('assigned_to', $userId)->where('status', '!=', 'done')->whereNotNull('due_at')
             ->whereBetween('due_at', [$visibleStart, $visibleEnd])->get()->map(fn ($task) => (object) [
@@ -198,7 +214,7 @@ class WorkspaceController extends Controller
         $events = $events->concat($taskDeadlines)->concat($approvalDeadlines)
             ->sortBy('starts_at')->values();
 
-        return view('workspace.calendar', compact('events', 'month', 'start', 'end'));
+        return view('workspace.calendar', compact('events', 'month', 'start', 'end', 'calendarConnections', 'calendarApps'));
     }
 
     public function calendarStore(Request $request): RedirectResponse
@@ -217,13 +233,38 @@ class WorkspaceController extends Controller
         return to_route('workspace.calendar.index', ['month' => substr($data['starts_at'], 0, 7)])->with('success', 'Calendar event saved.');
     }
 
+    public function calendarUpdate(Request $request, int $id): RedirectResponse
+    {
+        $organization = $this->organization($request);
+        $event = DB::table('workspace_calendar_events')->where('organization_id', $organization->id)
+            ->where('user_id', $request->user()->id)->where('id', $id)->first();
+        abort_unless($event, 404);
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:180'], 'description' => ['nullable', 'string', 'max:4000'],
+            'starts_at' => ['required', 'date'], 'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'reminder_at' => ['nullable', 'date', 'before:starts_at'], 'all_day' => ['nullable', 'boolean'],
+        ]);
+        DB::table('workspace_calendar_events')->where('id', $event->id)->update([
+            ...$data,
+            'all_day' => (bool) ($data['all_day'] ?? false),
+            'reminder_sent_at' => filled($data['reminder_at'] ?? null)
+                && $event->reminder_at
+                && \Illuminate\Support\Carbon::parse($data['reminder_at'])->equalTo(\Illuminate\Support\Carbon::parse($event->reminder_at))
+                    ? $event->reminder_sent_at
+                    : null,
+            'updated_at' => now(),
+        ]);
+
+        return to_route('workspace.calendar.index', ['month' => substr($data['starts_at'], 0, 7)])->with('success', 'Calendar event updated.');
+    }
+
     public function calendarDestroy(Request $request, int $id): RedirectResponse
     {
         $this->organization($request);
         DB::table('workspace_calendar_events')->where('organization_id', $request->user()->active_organization_id)
             ->where('user_id', $request->user()->id)->where('id', $id)->delete();
 
-        return back()->with('success', 'Calendar event removed.');
+        return back()->with('success', 'Calendar event removed. Connected calendars will be updated on the next sync.');
     }
 
     public function notifications(Request $request): View

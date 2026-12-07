@@ -16,7 +16,15 @@ The page lists pending requests at the signed-in user's current approval stage a
 
 ## My Calendar
 
-Create personal events with a title, description, start/end, all-day flag, and optional reminder. The monthly view also shows assigned task deadlines and approval deadlines with links to those pages. It supports previous/next month navigation and deleting one's own personal event. Due reminders create an in-app notification. The Laravel scheduler must run `schedule:run` every minute for reminders to be delivered on time.
+Create and edit personal events with a title, description, start/end, all-day flag, and optional reminder. The monthly view also shows assigned task deadlines and approval deadlines with links to those pages. It supports previous/next month navigation and deleting one's own personal event. Due reminders create an in-app notification. The Laravel scheduler must run `schedule:run` every minute for reminders to be delivered on time.
+
+### External calendars
+
+After an administrator configures the Google Calendar or Outlook OAuth app in **Integration & API Management**, open **My Calendar** and choose **Connect** for your own provider account. You can connect one Google and one Microsoft account per user and active organization. Use **Sync now** for an immediate sync; otherwise connected calendars sync every five minutes while the Laravel scheduler is running.
+
+Personal events sync in both directions. Updates are reconciled using the most recent local/provider change; deleting a personal event on either side deletes its counterpart at the next sync. Task and approval deadlines are published from the ERP only. If one is edited externally, the ERP restores its task/approval title, details and due time at the next sync; deleting an external deadline causes it to be published again. Sync failures show an error reference in the application and are recorded without tokens in the integration log.
+
+Disconnecting removes the ERP's credentials and sync mappings but keeps personal events in the ERP and leaves existing provider-side events untouched. Revoke the ERP app separately in the Google or Microsoft account to withdraw provider consent. Microsoft Calendar imports changes from the previous 30 days through the next year; Google Calendar uses the account's primary calendar.
 
 ## Notifications
 
@@ -28,6 +36,6 @@ Users can update their own display name and phone number. Email and authenticati
 
 ## Install and operate
 
-The additive migration adds the profile phone field, saved dashboard widget preferences, and Workspace task, comment, and calendar tables. Deploy the code and run `php artisan migrate --force`. Keep the existing `.env` and `APP_KEY`; no new environment variables are required. For calendar reminders, configure the standard Laravel scheduler cron entry (`* * * * * php /path/to/artisan schedule:run`).
+The additive migrations add the profile phone field, saved dashboard widget preferences, Workspace task/comment/calendar tables, and external calendar application, account and event-mapping tables. Deploy the code and run `php artisan migrate --force`. Keep the existing `.env` and `APP_KEY`; no new environment variables are required. For calendar reminders and five-minute external sync, configure the standard Laravel scheduler cron entry (`* * * * * php /path/to/artisan schedule:run`).
 
 The dashboard summary cards are user-configurable. Calendar events are personal rather than shared team calendars, and task reminders beyond assignment notices are not currently sent. These are deliberate current boundaries; approval history and notification delivery reuse the existing automation module.

@@ -96,6 +96,30 @@ const ui = () => {
             visible[next].focus();
         }
     });
+    const connectorDialogs = [...document.querySelectorAll('[data-connector-dialog]')];
+    const connectorTriggers = new WeakMap();
+    document.querySelectorAll('[data-connector-open]').forEach((trigger) => trigger.addEventListener('click', () => {
+        const connectorDialog = document.getElementById(trigger.dataset.connectorOpen);
+        if (!(connectorDialog instanceof HTMLDialogElement) || connectorDialog.open) return;
+        connectorTriggers.set(connectorDialog, trigger);
+        connectorDialog.showModal();
+        connectorDialog.querySelector('[data-connector-close]')?.focus();
+    }));
+    connectorDialogs.forEach((connectorDialog) => {
+        connectorDialog.querySelector('[data-connector-close]')?.addEventListener('click', () => connectorDialog.close());
+        connectorDialog.addEventListener('close', () => connectorTriggers.get(connectorDialog)?.focus());
+        connectorDialog.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                connectorDialog.close();
+            }
+        });
+        connectorDialog.addEventListener('click', (event) => {
+            if (event.target !== connectorDialog) return;
+            const bounds = connectorDialog.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) connectorDialog.close();
+        });
+    });
     document.addEventListener('keydown', (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && dialog) { event.preventDefault(); dialog.open ? dialog.close() : openCommands(); }
         if (event.key === 'Escape' && document.body.classList.contains('sidebar-open')) { setSidebar(false); menuButton?.focus(); }
