@@ -108,6 +108,91 @@ class VitalPbxCommandTest extends TestCase
             ->assertDontSee('Outcome for answered call');
     }
 
+    public function test_pbx_profile_can_be_edited_without_revealing_or_clearing_its_token(): void
+    {
+        $profile = $this->createPbxProfile();
+        $this->actingAsVerified($this->admin)
+            ->get(route('contact-centre.index'))
+            ->assertOk()
+            ->assertSee('Edit profile')
+            ->assertSee('Delete profile')
+            ->assertDontSee('test-key');
+
+        $this->put(route('contact-centre.connections.update', $profile), [
+            'name' => 'Reception PBX',
+            'base_url' => 'https://reception.example.test',
+            'api_token' => '',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $edited = $profile->fresh();
+        $this->assertSame('Reception PBX', $edited->name);
+        $this->assertSame('https://reception.example.test', $edited->base_url);
+        $this->assertSame($profile->api_token, $edited->api_token);
+        $this->assertSame($profile->webhook_secret, $edited->webhook_secret);
+        $this->assertSame($profile->settings, $edited->settings);
+
+        $this->put(route('contact-centre.connections.update', $profile), [
+            'name' => 'Reception PBX',
+            'base_url' => 'http://reception.example.test',
+            'api_token' => 'replacement-key',
+        ])->assertSessionHasErrors('base_url')->assertSessionMissing('_old_input.api_token');
+
+        $this->put(route('contact-centre.connections.update', $profile), [
+            'name' => 'Reception PBX',
+            'base_url' => 'https://reception.example.test',
+            'api_token' => 'replacement-key',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('replacement-key', $profile->fresh()->api_token);
+    }
+
+    public function test_disabling_and_deleting_a_pbx_profile_keeps_imported_calls(): void
+    {
+        $profile = $this->createPbxProfile();
+        $mapping = $profile->extensions()->create(['user_id' => $this->admin->id, 'extension' => '200']);
+        $call = $profile->callRecords()->create([
+            'organization_id' => $profile->organization_id,
+            'direction' => 'inbound',
+            'status' => 'answered',
+        ]);
+        $this->actingAsVerified($this->admin)
+            ->post(route('contact-centre.connections.activate', $profile))
+            ->assertRedirect();
+        $this->assertTrue($profile->fresh()->is_active);
+
+        $this->post(route('contact-centre.connections.deactivate', $profile))->assertRedirect();
+        $this->assertFalse($profile->fresh()->is_active);
+        $this->postJson(route('api.pbx.events', $profile), [])->assertNotFound();
+        $this->assertModelExists($mapping);
+
+        $this->delete(route('contact-centre.connections.destroy', $profile))->assertRedirect();
+        $this->assertModelMissing($profile);
+        $this->assertModelMissing($mapping);
+        $this->assertModelExists($call);
+        $this->assertNull($call->fresh()->connection_id);
+    }
+
+    public function test_pbx_profile_management_requires_permission_and_active_organization(): void
+    {
+        $profile = $this->createPbxProfile();
+        $viewer = User::factory()->create(['active_organization_id' => $profile->organization_id, 'status' => 'active']);
+        $viewer->givePermissionTo('calls.view');
+        $this->actingAsVerified($viewer)
+            ->delete(route('contact-centre.connections.destroy', $profile))
+            ->assertForbidden();
+        $this->put(route('contact-centre.connections.update', $profile), [])->assertForbidden();
+        $this->post(route('contact-centre.connections.deactivate', $profile))->assertForbidden();
+
+        $otherOrg = Organization::create(['name' => 'Other organization', 'code' => 'OTHER']);
+        $profile->update(['organization_id' => $otherOrg->id]);
+        $this->actingAsVerified($this->admin)
+            ->delete(route('contact-centre.connections.destroy', $profile))
+            ->assertNotFound();
+        $this->put(route('contact-centre.connections.update', $profile), [])->assertNotFound();
+        $this->post(route('contact-centre.connections.deactivate', $profile))->assertNotFound();
+        $this->assertModelExists($profile);
+    }
+
     public function test_call_sync_imports_nested_results_and_uses_numeric_pages(): void
     {
         $this->freezeTime();

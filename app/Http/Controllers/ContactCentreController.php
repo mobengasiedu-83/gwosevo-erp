@@ -30,7 +30,7 @@ class ContactCentreController extends Controller
         $stats=['total'=>(clone $today)->count(),'answered'=>(clone $today)->where('status','answered')->count(),'abandoned'=>(clone $today)->where('status','abandoned')->count(),'avg_wait'=>(int)((clone $today)->avg('wait_seconds')??0)];
         $queues=CallRecord::where('organization_id',$org)->whereNotNull('queue')->distinct()->orderBy('queue')->pluck('queue');
         $agents=User::where('status','active')->whereHas('organizations',fn($q)=>$q->whereKey($org))->with(['pbxExtensions'=>fn($q)=>$q->whereHas('connection',fn($c)=>$c->where('organization_id',$org))])->orderBy('name')->get();
-        $connections=PbxConnection::where('organization_id',$org)->with('extensions.user')->latest()->get();
+        $connections=PbxConnection::where('organization_id',$org)->with('extensions.user')->withCount('callRecords')->latest()->get();
         $dialMappings=PbxExtension::with('connection')->where('user_id',$request->user()->id)->whereHas('connection',fn($q)=>$q->where('organization_id',$org)->where('driver','vitalpbx'))->orderBy('extension')->get();
         $forms=CallEvaluationForm::where('organization_id',$org)->where('is_active',true)->get();
         return view('contact-centre.index',compact('calls','stats','queues','agents','connections','forms','dialMappings'));
@@ -88,6 +88,43 @@ class ContactCentreController extends Controller
         abort_unless(parse_url($baseUrl, PHP_URL_SCHEME)==='https',422,'PBX API profiles must use HTTPS.');
         $id=Str::random(48);PbxConnection::create(['organization_id'=>$org,'name'=>$data['name'],'driver'=>'vitalpbx','base_url'=>$baseUrl,'api_token'=>$apiToken,'webhook_secret'=>$id,'is_active'=>false,'created_by'=>$request->user()->id]);
         return back()->with('success','Connection profile saved disabled. The webhook signing secret is shown once: '.$id.' Configure an approved VitalPBX/Asterisk interface before activation.');
+    }
+
+    public function updateConnection(Request $request, PbxConnection $connection)
+    {
+        $this->authorizeConnectionManagement($request, $connection);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'base_url' => ['nullable', 'url:https', 'max:255'],
+            'api_token' => ['nullable', 'string', 'max:4000'],
+        ]);
+
+        $baseUrl = $data['base_url'] ?? config('vitalpbx.base_url');
+        abort_unless(filled($baseUrl) && parse_url($baseUrl, PHP_URL_SCHEME) === 'https', 422, 'Set an approved HTTPS API base URL for this profile.');
+
+        $connection->fill(['name' => $data['name'], 'base_url' => $data['base_url'] ?? null]);
+        if (filled($data['api_token'] ?? null)) {
+            $connection->api_token = $data['api_token'];
+        }
+        $connection->save();
+
+        return back()->with('success', 'PBX profile updated.');
+    }
+
+    public function deactivateConnection(Request $request, PbxConnection $connection)
+    {
+        $this->authorizeConnectionManagement($request, $connection);
+        $connection->update(['is_active' => false]);
+
+        return back()->with('success', 'Signed inbound events disabled for this PBX profile.');
+    }
+
+    public function deleteConnection(Request $request, PbxConnection $connection)
+    {
+        $this->authorizeConnectionManagement($request, $connection);
+        $connection->delete();
+
+        return back()->with('success', 'PBX profile and extension mappings deleted. Imported calls were kept.');
     }
 
     public function syncExtensions(Request $request, PbxConnection $connection, VitalPbxExtensions $vitalPbx)
@@ -183,8 +220,16 @@ class ContactCentreController extends Controller
 
     public function activateConnection(Request $request, PbxConnection $connection)
     {
-        $this->enabled();abort_unless($request->user()->can('calls.configure'),403);abort_unless((int)$connection->organization_id===$this->org($request),404);
-        abort_if(!$connection->base_url,422,'Add the approved provider API base URL before activating this profile.');
+        $this->authorizeConnectionManagement($request, $connection);
+        $baseUrl = $connection->base_url ?: config('vitalpbx.base_url');
+        abort_unless(filled($baseUrl) && parse_url($baseUrl, PHP_URL_SCHEME) === 'https', 422, 'Set an approved HTTPS API base URL before activating this profile.');
         $connection->update(['is_active'=>true]);return back()->with('success','PBX profile activated for signed inbound events.');
+    }
+
+    private function authorizeConnectionManagement(Request $request, PbxConnection $connection): void
+    {
+        $this->enabled();
+        abort_unless($request->user()->can('calls.configure'), 403);
+        abort_unless((int) $connection->organization_id === $this->org($request), 404);
     }
 }

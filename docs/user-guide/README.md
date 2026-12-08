@@ -495,6 +495,8 @@ To commission a provider, an authorized user creates a PBX profile. The webhook 
 
 Use **Sync call history** to import completed VitalPBX calls. The scheduled import runs every five minutes when the Laravel scheduler is active. The last successful sync timestamp advances only after all pages are processed. If a manual import exceeds 100 pages, enter fewer days and retry. See the [Contact Centre and VitalPBX module guide](../module-seven.md) for setup and troubleshooting.
 
+Use **Contact Centre → PBX profiles** to add, edit, or delete a profile and manage signed events. This section requires `calls.configure`. Compare profile numbers and mapping counts when two profiles have the same name. Deleting a profile removes its extension mappings and keeps previously imported calls.
+
 Use **Log call** to enter the event and number details. The ERP attempts an exact phone-digit match against the active organization. Verify caller identity before linking the call to a customer. In **Call records**, use **Edit disposition** on the call's row to enter an outcome, notes, or follow-up. Supervisors create a quality form using one criterion per line, then score each criterion from 0 to 5.
 
 ## Module 08 — Customer support and ticketing

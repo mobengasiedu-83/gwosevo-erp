@@ -32,6 +32,15 @@ If the CDR endpoint reports `Call to undefined method ... getRecordingAuthParam(
 
 The webhook accepts the documented generic event shape for installations that have an approved event adapter. VitalPBX API keys stay server-side; do not expose them to browsers.
 
+## Manage PBX profiles
+
+Open **Customer Experience → Contact Centre → PBX profiles** with `calls.configure` access. If profiles share the same name, match their profile numbers to the ones in **VitalPBX extensions** and check their mapping and linked call counts.
+
+- **Add profile** creates a profile with signed events disabled. Use a separate profile for a different PBX installation so its calls and mappings have their own connection.
+- **Edit profile** updates the name and HTTPS API base URL. A blank URL uses the server configuration. Enter a new API token only when replacing the current one.
+- **Enable signed events** and **Disable signed events** control inbound webhooks. Call history sync and click-to-dial continue to use the configured API independently.
+- **Delete profile** removes the profile and its ERP extension mappings after confirmation. Previously imported calls stay in the call register. Deleting a profile does not merge records with another profile.
+
 ## Permissions
 
 `calls.view`, `calls.disposition`, `calls.configure`, `calls.dial`, `calls.recordings.view`, `calls.supervise` and `calls.qa.manage` are seeded additively. Administrator gets all Module 7 permissions, including `calls.dial`; remove that grant through Roles & Permissions if some administrators should not place calls. Support gets call view/disposition; Operations gets call view/disposition/supervision. Click-to-dial uses VitalPBX `POST /api/v2/core/click_to_call`; the user's own mapped extension rings first and the destination is called after the user answers. The VitalPBX application key must have click-to-call permission for the configured tenant.

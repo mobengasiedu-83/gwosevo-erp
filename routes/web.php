@@ -315,9 +315,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/calls/dial', [ContactCentreController::class, 'dial'])->middleware('throttle:10,1')->name('calls.dial');
         Route::put('/calls/{call}/disposition', [ContactCentreController::class, 'disposition'])->whereNumber('call')->name('calls.disposition');
         Route::post('/connections', [ContactCentreController::class, 'connect'])->name('connections.store');
+        Route::put('/connections/{connection}', [ContactCentreController::class, 'updateConnection'])->whereNumber('connection')->name('connections.update');
+        Route::delete('/connections/{connection}', [ContactCentreController::class, 'deleteConnection'])->whereNumber('connection')->name('connections.destroy');
         Route::post('/connections/{connection}/extensions/sync', [ContactCentreController::class, 'syncExtensions'])->whereNumber('connection')->name('connections.extensions.sync');
         Route::post('/connections/{connection}/calls/sync', [ContactCentreController::class, 'syncCallHistory'])->whereNumber('connection')->name('connections.calls.sync');
         Route::post('/connections/{connection}/activate', [ContactCentreController::class, 'activateConnection'])->whereNumber('connection')->name('connections.activate');
+        Route::post('/connections/{connection}/deactivate', [ContactCentreController::class, 'deactivateConnection'])->whereNumber('connection')->name('connections.deactivate');
         Route::post('/agents', [ContactCentreController::class, 'mapAgent'])->name('agents.store');
         Route::post('/qa/forms', [ContactCentreController::class, 'formStore'])->name('qa.forms.store');
         Route::post('/calls/{call}/evaluations', [ContactCentreController::class, 'evaluate'])->whereNumber('call')->name('calls.evaluate');

@@ -16,6 +16,10 @@
         </section>
     @endcan
 
+    @can('calls.configure')
+        @include('contact-centre.profiles')
+    @endcan
+
     @include('contact-centre.extensions-directory', ['connections' => $connections])
 
     <div class="grid items-start gap-5 xl:grid-cols-3">
@@ -199,39 +203,14 @@
 
             @can('calls.configure')
                 <section class="rounded bg-white p-4 shadow-sm">
-                    <h2 class="mb-2 text-lg font-semibold">PBX profile</h2>
-                    <p class="text-xs text-amber-800">Profiles start disabled. The API protocol must be approved for your VitalPBX deployment before events can be accepted.</p>
-                    <form method="POST" action="{{ route('contact-centre.connections.store') }}" class="stack-form">
-                        @csrf
-                        <label>Profile name<input name="name" required></label>
-                        <label>HTTPS API base URL<input type="url" name="base_url" value="{{ old('base_url', config('vitalpbx.base_url')) }}"></label>
-                        <label>API token
-                            <input type="password" name="api_token" autocomplete="new-password" aria-describedby="pbx-profile-token-help">
-                            <span class="form-help" id="pbx-profile-token-help">Leave blank to use the server configuration. Saved tokens are encrypted.</span>
-                        </label>
-                        <button class="workspace-action">Create disabled profile</button>
-                    </form>
-
-                    @foreach($connections as $connection)
-                        <div class="border-t border-slate-200 py-3">
-                            <p class="text-sm">{{ $connection->name }} · {{ $connection->is_active ? 'Active' : 'Disabled' }} · {{ $connection->driver }}</p>
-                            @if(!$connection->is_active)
-                                <form method="POST" action="{{ route('contact-centre.connections.activate', $connection) }}" class="mt-2">
-                                    @csrf
-                                    <button class="workspace-action workspace-action--compact">Activate signed events</button>
-                                </form>
-                            @endif
-                        </div>
-                    @endforeach
-
-                    <h3 class="mt-3 font-semibold">Map an agent</h3>
+                    <h2 class="text-lg font-semibold">Map an agent</h2>
                     <form method="POST" action="{{ route('contact-centre.agents.store') }}" class="stack-form">
                         @csrf
                         <label>Connection
                             <select name="connection_id" required>
                                 <option value="">Select connection</option>
                                 @foreach($connections as $connection)
-                                    <option value="{{ $connection->id }}">{{ $connection->name }}</option>
+                                    <option value="{{ $connection->id }}">{{ $connection->name }} · #{{ $connection->id }}</option>
                                 @endforeach
                             </select>
                         </label>

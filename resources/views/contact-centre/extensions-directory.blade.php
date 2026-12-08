@@ -10,7 +10,7 @@
         <div class="border-t border-slate-200 pt-4 not-first:mt-4">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h3 class="font-medium">{{ $connection->name }}</h3>
+                    <h3 class="font-medium">{{ $connection->name }} <span class="text-xs font-normal text-slate-500">#{{ $connection->id }}</span></h3>
                     @if(data_get($connection->settings, 'extensions_synced_at'))
                         <p class="text-xs text-slate-500">Last synced {{ \Illuminate\Support\Carbon::parse(data_get($connection->settings, 'extensions_synced_at'))->format('Y-m-d H:i') }}</p>
                     @else
