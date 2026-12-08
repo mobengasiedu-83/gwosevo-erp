@@ -84,6 +84,30 @@ class VitalPbxCommandTest extends TestCase
         $this->assertNotEmpty($profile->webhook_secret);
     }
 
+    public function test_contact_centre_filters_rendered_call_records_by_outcome(): void
+    {
+        $profile = $this->createPbxProfile();
+        foreach (['missed', 'answered'] as $status) {
+            CallRecord::create([
+                'organization_id' => $profile->organization_id,
+                'connection_id' => $profile->id,
+                'direction' => 'inbound',
+                'status' => $status,
+                'started_at' => now(),
+                'disposition' => 'Outcome for '.$status.' call',
+            ]);
+        }
+
+        $this->actingAsVerified($this->admin)
+            ->get(route('contact-centre.index', ['status' => 'missed']))
+            ->assertOk()
+            ->assertSee('<option value="missed" selected>Missed</option>', false)
+            ->assertSee('Lookback (days)')
+            ->assertSee('Edit disposition')
+            ->assertSee('Outcome for missed call')
+            ->assertDontSee('Outcome for answered call');
+    }
+
     public function test_call_sync_imports_nested_results_and_uses_numeric_pages(): void
     {
         $this->freezeTime();

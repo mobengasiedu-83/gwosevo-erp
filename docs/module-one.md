@@ -4,7 +4,7 @@ Scope follows module 01 in GWO_SEVO_ERP_Module_Feature_Breakdown.docx, with the 
 
 Open **Administration** from the signed-in navigation. Access requires an active user with the existing **Administrator** role. Every controller action and Livewire health action checks authorization. Settings are global to this ERP installation; CRM records retain their existing organization scope.
 
-ERP forms share standard field, label, focus, validation and button styling. Their field arrangement remains specific to the task, and multi-column layouts adapt to narrow screens. Read the field labels and validation messages before saving configuration or reference data.
+ERP forms share field spacing, label, focus, validation and button styling. Related controls align on wider screens and wrap as space becomes limited. Read the field labels and validation messages before saving configuration or reference data.
 
 Workspace pages use a subtle green and warm neutral background behind white cards; the tint is decorative and does not change the configured brand accent or printed output.
 

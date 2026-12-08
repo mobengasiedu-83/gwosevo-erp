@@ -1,16 +1,14 @@
 @can('calls.view')
-<section class="mt-5 rounded bg-white p-4 shadow-sm">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h2 class="text-xl font-semibold">VitalPBX extensions</h2>
-            <p class="text-sm text-slate-500">Read-only directory imported from the configured PBX.</p>
-        </div>
+<section class="mb-5 min-w-0 rounded bg-white p-4 shadow-sm" aria-labelledby="pbx-extensions-heading">
+    <div class="mb-4">
+        <h2 id="pbx-extensions-heading" class="text-xl font-semibold">VitalPBX extensions</h2>
+        <p class="mt-1 text-sm text-slate-500">Read-only directory imported from the configured PBX.</p>
     </div>
 
     @forelse($connections as $connection)
         @php($directory = data_get($connection->settings, 'extensions_directory', []))
-        <div class="border-t py-4 first:border-0 first:pt-0">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="border-t border-slate-200 pt-4 not-first:mt-4">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h3 class="font-medium">{{ $connection->name }}</h3>
                     @if(data_get($connection->settings, 'extensions_synced_at'))
@@ -23,42 +21,43 @@
                     @endif
                 </div>
                 @can('calls.configure')
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap items-end gap-2">
+                        <form method="POST" action="{{ route('contact-centre.connections.calls.sync', $connection) }}" class="form-inline">
+                            @csrf
+                            <label class="form-field-short">Lookback (days)
+                                <input name="lookback_days" type="number" min="1" max="365" value="{{ config('vitalpbx.cdr_initial_lookback_days', 7) }}">
+                            </label>
+                            <button class="workspace-action workspace-action--compact">Sync call history</button>
+                        </form>
                         <form method="POST" action="{{ route('contact-centre.connections.extensions.sync', $connection) }}">
                             @csrf
                             <button class="workspace-action workspace-action--compact">Sync extensions</button>
-                        </form>
-                        <form method="POST" action="{{ route('contact-centre.connections.calls.sync', $connection) }}">
-                            @csrf
-                            <label class="sr-only" for="call-history-lookback-{{ $connection->id }}">Call history lookback in days</label>
-                            <input id="call-history-lookback-{{ $connection->id }}" name="lookback_days" type="number" min="1" max="365" value="{{ config('vitalpbx.cdr_initial_lookback_days', 7) }}" class="w-24 rounded border border-slate-300 px-2 py-1.5 text-sm" title="Days of call history to sync">
-                            <button class="workspace-action workspace-action--compact">Sync call history</button>
                         </form>
                     </div>
                 @endcan
             </div>
 
             @if(count($directory))
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-100">
+                <div class="table-wrap" role="region" aria-label="Extension directory for {{ $connection->name }}" tabindex="0">
+                    <table>
+                        <thead>
                             <tr>
-                                <th class="p-2">Extension</th>
-                                <th class="p-2">Name</th>
-                                <th class="p-2">Technology</th>
-                                <th class="p-2">Registration status</th>
-                                <th class="p-2">Mapped ERP user</th>
+                                <th scope="col">Extension</th>
+                                <th scope="col">Name</th>
+                                <th scope="col">Technology</th>
+                                <th scope="col">Registration status</th>
+                                <th scope="col">Mapped ERP user</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($directory as $extension)
                                 @php($mapping = $connection->extensions->firstWhere('extension', $extension['extension'] ?? null))
-                                <tr class="border-t">
-                                    <td class="p-2 font-medium">{{ $extension['extension'] ?? '—' }}</td>
-                                    <td class="p-2">{{ $extension['name'] ?: '—' }}</td>
-                                    <td class="p-2">{{ $extension['technology'] ?: '—' }}</td>
-                                    <td class="p-2">{{ $extension['status'] ?: '—' }}</td>
-                                    <td class="p-2">{{ $mapping?->user?->name ?? 'Not mapped' }}</td>
+                                <tr>
+                                    <td class="font-medium tabular-nums">{{ $extension['extension'] ?? '—' }}</td>
+                                    <td>{{ $extension['name'] ?: '—' }}</td>
+                                    <td>{{ $extension['technology'] ?: '—' }}</td>
+                                    <td>{{ $extension['status'] ?: '—' }}</td>
+                                    <td>{{ $mapping?->user?->name ?? 'Not mapped' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

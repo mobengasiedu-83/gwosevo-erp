@@ -84,6 +84,8 @@ New staff normally receive an email invitation. Open that link, enter and confir
 
 ### Save, search and confirm
 
+Related fields and their action buttons align on wider screens and wrap as space becomes limited. Stacked forms keep space between controls, and keyboard focus is visible when you tab between fields.
+
 Forms show validation messages when a required field or relationship is invalid. Correct the indicated fields and submit again. A success notice confirms a completed operation. Do not assume a change was saved if an error appears.
 
 List pages offer search and pagination where supported. Use the form's search button to apply a search. A blank list can mean no records, a search with no matches, or restricted access.
@@ -493,7 +495,7 @@ To commission a provider, an authorized user creates a PBX profile. The webhook 
 
 Use **Sync call history** to import completed VitalPBX calls. The scheduled import runs every five minutes when the Laravel scheduler is active. The last successful sync timestamp advances only after all pages are processed. If a manual import exceeds 100 pages, enter fewer days and retry. See the [Contact Centre and VitalPBX module guide](../module-seven.md) for setup and troubleshooting.
 
-For manual calls, enter the event and number details; the ERP attempts an exact phone-digit match against the active organization. Verify caller identity before linking the call to a customer. Add a disposition and follow-up after the call. Supervisors create a quality form using one criterion per line, then score each criterion from 0 to 5.
+Use **Log call** to enter the event and number details. The ERP attempts an exact phone-digit match against the active organization. Verify caller identity before linking the call to a customer. In **Call records**, use **Edit disposition** on the call's row to enter an outcome, notes, or follow-up. Supervisors create a quality form using one criterion per line, then score each criterion from 0 to 5.
 
 ## Module 08 — Customer support and ticketing
 

@@ -1,4 +1,36 @@
 /* Shared application form controls and responsive layout primitives. */
+:root {
+    --form-control-height: 44px;
+    --form-field-gap: 12px;
+}
+.workspace-action {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 1px solid #d9d5dd;
+    border-radius: 8px;
+    background: #fff;
+    color: #51475b;
+    font: 600 12px/1.25 Inter, system-ui, sans-serif;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 1px 2px #231f2008;
+    transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+}
+.workspace-action:hover { background: #f7faf5; border-color: #a9c9a1; color: #315f2a; box-shadow: 0 3px 8px #231f2010; }
+.workspace-action:focus-visible { outline: 3px solid #449e3766; outline-offset: 2px; }
+.workspace-action--primary { background: #367f2d; border-color: #367f2d; color: #fff; }
+.workspace-action--primary:hover { background: #2d6d25; border-color: #2d6d25; color: #fff; }
+.workspace-action--compact { min-height: 34px; padding: 7px 11px; font-size: 11px; }
+
+@media (max-width: 600px) {
+    .workspace-action { min-height: 38px; padding: 8px 11px; }
+    .workspace-action--compact { min-height: 34px; padding: 7px 10px; }
+}
+
 form label:not(:where(.sr-only, .visually-hidden, .hidden, [hidden], [aria-hidden="true"])):not(:has(input[type="checkbox"], input[type="radio"])) {
     display: grid;
     align-content: start;
@@ -20,8 +52,10 @@ form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):n
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    margin: 0;
+    min-height: var(--form-control-height);
+    max-width: 100%;
+    /* Preserve the bottom margin used by space-y utilities. */
+    margin-top: 0;
     padding: 10px 13px;
     border: 1px solid #dedbe3;
     border-radius: 9px;
@@ -36,16 +70,13 @@ form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):n
 form textarea { min-height: 112px; resize: vertical; }
 form select { padding-right: 34px; cursor: pointer; }
 form select[multiple] { min-height: 112px; padding: 8px; }
-form :is(input, select, textarea)::placeholder { color: #aaa3b0; opacity: 1; }
+form :is(input, textarea)::placeholder { color: #746d7b; opacity: 1; }
 form :is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: #c9c3cf; }
-form :is(input, select, textarea):focus-visible {
+:is(form, .workspace-content form) :is(input, select, textarea):focus-visible {
     border-color: #78a86c;
-    outline: 0;
-    box-shadow: 0 0 0 3px rgba(68, 158, 55, .14);
+    outline: 2px solid #6b9c61;
+    outline-offset: 1px;
 }
-form :is(input, select, textarea):disabled,
-form :is(input, select, textarea)[readonly] { background: #f5f4f6; color: #817a86; cursor: not-allowed; }
-form :is(input, select, textarea)[aria-invalid="true"] { border-color: #c95d63; }
 form input[type="checkbox"], form input[type="radio"] {
     width: 18px;
     height: 18px;
@@ -92,7 +123,7 @@ form small, form .help { color: #817889; font-size: 11px; font-weight: 400; }
 
 .workspace-content .button:not(.button-small),
 .workspace-content .workspace-action:not(.workspace-action--compact) { min-height: 44px; vertical-align: middle; }
-.workspace-content form :is(button, input[type="submit"], input[type="button"]):not(.button-small) { min-height: 44px; }
+.workspace-content form :is(button, input[type="submit"], input[type="button"]):not(.button-small) { min-height: var(--form-control-height); }
 .workspace-content > .page-heading { align-items: flex-start; }
 .workspace-content > .page-heading > :is(.button, .workspace-action) { flex: 0 0 auto; }
 .workspace-content > .tabs {
@@ -176,8 +207,8 @@ form small, form .help { color: #817889; font-size: 11px; font-weight: 400; }
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    margin: 0;
+    min-height: var(--form-control-height);
+    margin-top: 0;
     padding: 10px 13px;
     border: 1px solid #dedbe3;
     border-radius: 9px;
@@ -191,7 +222,13 @@ form small, form .help { color: #817889; font-size: 11px; font-weight: 400; }
 .workspace-content form textarea { min-height: 112px; }
 .workspace-content form select { padding-right: 34px; }
 .workspace-content form select[multiple] { min-height: 112px; padding: 8px; }
-.workspace-content form :is(input, textarea)::placeholder { color: #918a96; font-size: inherit; opacity: 1; }
+.workspace-content form :is(input, textarea)::placeholder { color: #746d7b; font-size: inherit; opacity: 1; }
+:is(form, .workspace-content form) :is(input, select, textarea):is(:disabled, [readonly]) {
+    background: #f5f4f6;
+    color: #706778;
+    cursor: not-allowed;
+}
+:is(form, .workspace-content form) :is(input, select, textarea)[aria-invalid="true"] { border-color: #c95d63; }
 .workspace-content form :is(.grid-form, .form-grid):not(:where(.hidden, [hidden])),
 .workspace-content form:is(.grid-form, .form-grid):not(:where(.hidden, [hidden])) {
     display: grid;
@@ -228,6 +265,24 @@ form small, form .help { color: #817889; font-size: 11px; font-weight: 400; }
     gap: 8px;
     margin-top: 18px;
 }
+
+/* Use gaps for grouped fields so spacing stays consistent when controls wrap. */
+.workspace-content form.form-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    min-width: 0;
+}
+.workspace-content form.form-inline > :is(label, .field) { flex: 1 1 9rem; }
+.workspace-content form.form-inline > .form-field-short { flex: 0 1 8rem; }
+.workspace-content form.form-inline > :is(button, .button, .workspace-action) { flex: 0 0 auto; }
+.workspace-content form .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: var(--form-field-gap);
+}
+.workspace-content form .form-help { color: #706778; font-size: 12px; font-weight: 400; }
 
 @media (max-width: 640px) {
     .workspace-content .toolbar { grid-template-columns: minmax(0, 1fr) auto; }
