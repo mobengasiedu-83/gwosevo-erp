@@ -101,15 +101,13 @@ class TicketController extends Controller
         return back()->with('success', 'Ticket reply added.');
     }
 
-    public function assign(Request $request, Ticket $ticket)
+    public function assign(Request $request, Ticket $ticket, TicketWorkflow $workflow)
     {
         $this->enabled(); abort_unless($request->user()->can('tickets.assign'), 403); abort_unless((int) $ticket->organization_id === $this->organization($request), 404);
         $data = $request->validate(['team_id' => ['nullable', 'integer'], 'assigned_to_id' => ['nullable', 'integer']]);
         if (! empty($data['team_id'])) abort_unless(Team::where('organization_id', $ticket->organization_id)->whereKey($data['team_id'])->exists(), 422, 'Choose a team from this organization.');
         if (! empty($data['assigned_to_id'])) abort_unless(User::whereHas('organizations', fn ($q) => $q->whereKey($ticket->organization_id))->whereKey($data['assigned_to_id'])->exists(), 422, 'Choose an active organization member.');
-        $ticket->fill(['team_id' => $data['team_id'] ?? null, 'assigned_to_id' => $data['assigned_to_id'] ?? null]);
-        if ($ticket->assigned_to_id && $ticket->status === 'open') $ticket->status = 'assigned';
-        $ticket->save();
+        $workflow->assign($ticket, $data);
         return back()->with('success', 'Ticket assignment saved.');
     }
 

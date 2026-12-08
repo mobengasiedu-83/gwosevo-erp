@@ -26,11 +26,6 @@ artisan migrate:status --no-ansi
 artisan migrate --force
 artisan db:seed --class=IdentitySeeder --force
 
-# After deployment, configure SharePoint under
-# Integration & API Management > Connectors > SharePoint / Microsoft Graph.
-# Existing KNOWLEDGE_GRAPH_* environment credentials can be copied into encrypted
-# settings by saving the form with its secret field blank.
-
 artisan config:clear
 artisan route:clear
 artisan view:clear

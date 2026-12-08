@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -15,7 +16,18 @@ class TicketRequesterUpdate extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $notifiable instanceof User ? ['database', 'mail'] : ['mail'];
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        return [
+            'title' => 'Ticket updated: '.$this->ticket->reference,
+            'body' => $this->update,
+            'url' => route('support.portal.show', $this->ticket->portal_token_encrypted),
+            'organization_id' => $this->ticket->organization_id,
+            'ticket_id' => $this->ticket->id,
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

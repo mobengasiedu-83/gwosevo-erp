@@ -7,12 +7,12 @@ use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\TicketSlaPolicy;
 use App\Models\User;
+use App\Notifications\TicketAgentAssigned;
 use App\Notifications\TicketRequesterUpdate;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class TicketWorkflow
@@ -60,7 +60,11 @@ class TicketWorkflow
             return [$ticket, $token];
         });
 
-        if ($actor && $ticket->requester_email) {
+        if ($ticket->assigned_to_id) {
+            $this->notifyAssignedAgent($ticket);
+        }
+
+        if ($ticket->requester_email) {
             $this->notifyRequester($ticket, 'A support ticket has been created for you.', $ticket->messages()->first()?->body);
         }
 
@@ -95,7 +99,7 @@ class TicketWorkflow
             return $message;
         });
 
-        if ($actor && $message->visibility === 'public' && $ticket->requester_email) {
+        if ($message->visibility === 'public' && $ticket->requester_email) {
             $this->notifyRequester($ticket, 'There is a new update on your support ticket.', $message->body);
         }
 
@@ -124,14 +128,84 @@ class TicketWorkflow
         }
     }
 
+    public function assign(Ticket $ticket, array $data): void
+    {
+        $previousAssigneeId = $ticket->assigned_to_id !== null ? (int) $ticket->assigned_to_id : null;
+        $previousTeamId = $ticket->team_id !== null ? (int) $ticket->team_id : null;
+        $previousStatus = $ticket->status;
+        $assigneeId = filled($data['assigned_to_id'] ?? null) ? (int) $data['assigned_to_id'] : null;
+        $teamId = filled($data['team_id'] ?? null) ? (int) $data['team_id'] : null;
+        $ticket->fill([
+            'team_id' => $teamId,
+            'assigned_to_id' => $assigneeId,
+        ]);
+        if ($ticket->assigned_to_id && $ticket->status === 'open') {
+            $ticket->status = 'assigned';
+        }
+        $ticket->save();
+
+        if ($assigneeId !== $previousAssigneeId) {
+            $this->notifyAssignmentChange($ticket);
+        } elseif ($teamId !== $previousTeamId) {
+            $this->notifyRequester($ticket, 'The ownership of your support ticket has been updated.');
+        } elseif ($ticket->status !== $previousStatus) {
+            $this->notifyRequester($ticket, 'Your ticket status is now '.str_replace('_', ' ', $ticket->status).'.');
+        }
+    }
+
+    public function notifyAssignmentChange(Ticket $ticket): void
+    {
+        if ($ticket->assigned_to_id) {
+            $this->notifyAssignedAgent($ticket);
+        }
+
+        $this->notifyRequester($ticket, 'The ownership of your support ticket has been updated.');
+    }
+
     private function notifyRequester(Ticket $ticket, string $update, ?string $publicReply = null): void
     {
+        if (! filled($ticket->requester_email)) {
+            return;
+        }
+
         try {
-            Notification::route('mail', $ticket->requester_email)
-                ->notify(new TicketRequesterUpdate($ticket, $update, $publicReply));
+            $notification = new TicketRequesterUpdate($ticket, $update, $publicReply);
+            $requester = User::query()
+                ->where('status', 'active')
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($ticket->requester_email))])
+                ->whereHas('organizations', fn ($query) => $query->where('organizations.id', $ticket->organization_id))
+                ->first();
+
+            if ($requester) {
+                $requester->notify($notification);
+            } else {
+                Notification::route('mail', $ticket->requester_email)->notify($notification);
+            }
         } catch (\Throwable $exception) {
-            Log::channel('email')->warning('Ticket requester email could not be sent.', [
+            Log::channel('email')->warning('Ticket requester notification could not be sent.', [
                 'ticket_id' => $ticket->id,
+                'exception' => $exception::class,
+            ]);
+        }
+    }
+
+    private function notifyAssignedAgent(Ticket $ticket): void
+    {
+        $assignee = $ticket->assignee()
+            ->where('status', 'active')
+            ->whereHas('organizations', fn ($query) => $query->where('organizations.id', $ticket->organization_id))
+            ->first();
+
+        if (! $assignee) {
+            return;
+        }
+
+        try {
+            $assignee->notify(new TicketAgentAssigned($ticket));
+        } catch (\Throwable $exception) {
+            Log::channel('email')->warning('Ticket assignee notification could not be sent.', [
+                'ticket_id' => $ticket->id,
+                'user_id' => $assignee->id,
                 'exception' => $exception::class,
             ]);
         }
