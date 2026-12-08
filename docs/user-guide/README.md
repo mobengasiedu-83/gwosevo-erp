@@ -491,6 +491,8 @@ To commission a provider, an authorized user creates a PBX profile. The webhook 
 
 **Provider commissioning remains required:** configure the VitalPBX HTTPS API key and tenant in `.env` and map each ERP user to their own extension. Active Administrator/superadmin accounts can dial; regular users need `calls.dial`. **Click to dial** rings the selected user's mapped extension first; after they answer, VitalPBX calls the entered destination. The API key stays on the server. Recording links are stored as references only; downloads are not provided. The known CDR `getRecordingAuthParam()` exception is raised by VitalPBX and must be corrected by the PBX vendor/update path.
 
+Use **Sync call history** to import completed VitalPBX calls. The scheduled import runs every five minutes when the Laravel scheduler is active. The last successful sync timestamp advances only after all pages are processed. If a manual import exceeds 100 pages, enter fewer days and retry. See the [Contact Centre and VitalPBX module guide](../module-seven.md) for setup and troubleshooting.
+
 For manual calls, enter the event and number details; the ERP attempts an exact phone-digit match against the active organization. Verify caller identity before linking the call to a customer. Add a disposition and follow-up after the call. Supervisors create a quality form using one criterion per line, then score each criterion from 0 to 5.
 
 ## Module 08 — Customer support and ticketing

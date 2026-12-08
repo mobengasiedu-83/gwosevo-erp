@@ -50,17 +50,16 @@ class VitalPbxCallHistory
         $imported = 0;
         $updated = 0;
         $skipped = 0;
-        $offset = 0;
         $pageSize = max(1, min(500, (int) config('vitalpbx.cdr_page_size', 250)));
         $extensionNumbers = $connection->extensions()->pluck('extension')->all();
 
         try {
-            for ($page = 0; $page < 100; $page++) {
+            for ($page = 1; $page <= 100; $page++) {
                 $response = $request->get($baseUrl.'/api/v2/cdr', [
-                    'calltype' => '1,2,3,4',
                     'start_date' => $start->timestamp,
                     'end_date' => $end->timestamp,
-                    'limit' => $offset.','.$pageSize,
+                    'limit' => $pageSize,
+                    'page' => $page,
                     'order_by' => 'calldate',
                     'order_type' => 'desc',
                     'call_history' => 'no',
@@ -87,6 +86,16 @@ class VitalPbxCallHistory
                 $records = is_array($payload) ? $this->findCallList($payload) : null;
                 if ($records === null) {
                     throw new RuntimeException('VitalPBX returned an unexpected call history response.');
+                }
+
+                $meta = data_get($payload, 'data.meta');
+                $hasNext = $meta['has_next'] ?? null;
+                if (! is_bool($hasNext)
+                    || ($meta['current_page'] ?? null) !== $page) {
+                    throw new RuntimeException('VitalPBX returned invalid CDR pagination metadata.');
+                }
+                if ($hasNext && ($records === [] || ($meta['next_page'] ?? null) !== $page + 1)) {
+                    throw new RuntimeException('VitalPBX returned an invalid next page for CDR sync.');
                 }
 
                 foreach ($records as $row) {
@@ -156,10 +165,13 @@ class VitalPbxCallHistory
                     $isNew ? $imported++ : $updated++;
                 }
 
-                if (count($records) < $pageSize) {
+                if (! $hasNext) {
                     break;
                 }
-                $offset += count($records);
+            }
+
+            if ($page > 100) {
+                throw new RuntimeException('VitalPBX CDR sync exceeded the 100-page limit. Use a shorter lookback in Contact Centre.');
             }
         } catch (RuntimeException $exception) {
             throw $exception;
@@ -179,7 +191,7 @@ class VitalPbxCallHistory
         if (array_is_list($payload)) {
             return $payload;
         }
-        foreach (['data', 'cdr', 'calls', 'results', 'items', 'records'] as $key) {
+        foreach (['data', 'cdr', 'calls', 'result', 'results', 'items', 'records'] as $key) {
             if (! isset($payload[$key]) || ! is_array($payload[$key])) {
                 continue;
             }

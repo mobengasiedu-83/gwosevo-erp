@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CallRecord;
 use App\Models\Organization;
 use App\Models\PbxConnection;
 use App\Models\User;
@@ -81,5 +82,104 @@ class VitalPbxCommandTest extends TestCase
         $this->assertSame('profile-secret', $profile->api_token);
         $this->assertFalse($profile->is_active);
         $this->assertNotEmpty($profile->webhook_secret);
+    }
+
+    public function test_call_sync_imports_nested_results_and_uses_numeric_pages(): void
+    {
+        $this->freezeTime();
+        $profile = $this->createPbxProfile();
+        config()->set('vitalpbx.cdr_page_size', 2);
+        config()->set('vitalpbx.tenant', 'VitalPBX');
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://pbx.example.test/api/v2/cdr?*' => Http::sequence()
+                ->push($this->cdrPage(1, 2))
+                ->push($this->cdrPage(2, null)),
+        ]);
+
+        $this->artisan('vitalpbx:sync-calls')
+            ->expectsOutput('Test PBX: 2 new, 0 updated, 0 skipped.')
+            ->assertSuccessful();
+
+        Http::assertSentCount(2);
+        foreach ([1, 2] as $page) {
+            Http::assertSent(function ($request) use ($page) {
+                parse_str(parse_url($request->url(), PHP_URL_QUERY), $query);
+
+                return $query === [
+                    'start_date' => (string) now()->subDays(2)->timestamp,
+                    'end_date' => (string) now()->timestamp,
+                    'limit' => '2',
+                    'page' => (string) $page,
+                    'order_by' => 'calldate',
+                    'order_type' => 'desc',
+                    'call_history' => 'no',
+                ] && $request->hasHeader('tenant', 'VitalPBX');
+            });
+        }
+        $this->assertSame(['call-1', 'call-2'], CallRecord::where('connection_id', $profile->id)
+            ->orderBy('external_id')->pluck('external_id')->all());
+        $this->assertSame(now()->toIso8601String(), $profile->fresh()->settings['calls_synced_at']);
+    }
+
+    public function test_call_sync_preserves_the_watermark_when_the_pbx_repeats_a_page(): void
+    {
+        $profile = $this->createPbxProfile();
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://pbx.example.test/api/v2/cdr?*' => Http::sequence()
+                ->push($this->cdrPage(1, 2))
+                ->push($this->cdrPage(1, 2)),
+        ]);
+
+        $this->artisan('vitalpbx:sync-calls')->assertExitCode(1);
+
+        Http::assertSentCount(2);
+        $this->assertSame($profile->settings, $profile->fresh()->settings);
+    }
+
+    public function test_call_sync_preserves_the_watermark_when_more_than_100_pages_remain(): void
+    {
+        $profile = $this->createPbxProfile();
+
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            $page = (int) $request->data()['page'];
+
+            return Http::response($this->cdrPage($page, $page + 1));
+        });
+
+        $this->artisan('vitalpbx:sync-calls')->assertExitCode(1);
+
+        Http::assertSentCount(100);
+        $this->assertSame($profile->settings, $profile->fresh()->settings);
+    }
+
+    private function createPbxProfile(): PbxConnection
+    {
+        config()->set('vitalpbx.cdr_overlap_hours', 24);
+
+        return PbxConnection::create([
+            'organization_id' => $this->admin->active_organization_id,
+            'name' => 'Test PBX',
+            'driver' => 'vitalpbx',
+            'base_url' => 'https://pbx.example.test',
+            'api_token' => 'test-key',
+            'webhook_secret' => 'test-webhook-secret',
+            'settings' => ['calls_synced_at' => now()->subDay()->toIso8601String()],
+        ]);
+    }
+
+    private function cdrPage(int $page, ?int $nextPage): array
+    {
+        return [
+            'status' => 'success',
+            'data' => [
+                'result' => [['uniqueid' => 'call-'.$page, 'calldate' => now()->toDateTimeString()]],
+                'meta' => ['current_page' => $page, 'has_next' => $nextPage !== null, 'next_page' => $nextPage],
+            ],
+        ];
     }
 }
