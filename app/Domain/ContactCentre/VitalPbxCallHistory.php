@@ -8,6 +8,8 @@ use App\Models\Contact;
 use App\Models\PbxConnection;
 use App\Models\PbxExtension;
 use Carbon\Carbon;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -16,15 +18,7 @@ class VitalPbxCallHistory
     /** @return array{imported:int,updated:int,skipped:int,from:Carbon,to:Carbon} */
     public function sync(PbxConnection $connection, ?int $lookbackDays = null): array
     {
-        $baseUrl = rtrim((string) ($connection->base_url ?: config('vitalpbx.base_url')), '/');
-        $apiKey = (string) ($connection->api_token ?: config('vitalpbx.api_key'));
-
-        if ($baseUrl === '' || $apiKey === '') {
-            throw new RuntimeException('Configure the VitalPBX API URL and key in the application .env or PBX profile.');
-        }
-        if (parse_url($baseUrl, PHP_URL_SCHEME) !== 'https') {
-            throw new RuntimeException('VitalPBX API requests require HTTPS.');
-        }
+        [$baseUrl, $apiKey, $request] = $this->cdrClient($connection);
 
         $settings = $connection->settings ?? [];
         $end = now();
@@ -36,15 +30,6 @@ class VitalPbxCallHistory
             $start = Carbon::parse(data_get($settings, 'calls_synced_at'))->subHours($overlapHours);
         } else {
             $start = $end->copy()->subDays($initialDays);
-        }
-
-        $timeout = max(1, (int) config('vitalpbx.timeout', 10));
-        $request = Http::acceptJson()
-            ->withHeader('app-key', $apiKey)
-            ->connectTimeout(min(5, $timeout))
-            ->timeout($timeout);
-        if (filled(config('vitalpbx.tenant'))) {
-            $request->withHeader('tenant', (string) config('vitalpbx.tenant'));
         }
 
         $imported = 0;
@@ -162,6 +147,17 @@ class VitalPbxCallHistory
                         'duration_seconds' => min(86400, $talkSeconds > 0 ? $talkSeconds : $totalSeconds),
                     ]);
                     $record->save();
+
+                    // VitalPBX can embed playback credentials in the recording URL path.
+                    // Keep a CDR reference and leave any existing reference intact.
+                    $recordingUrl = $this->firstScalar($row, ['recording_url']);
+                    if (blank($record->recording_reference)
+                        && filter_var($recordingUrl, FILTER_VALIDATE_URL)
+                        && in_array(parse_url($recordingUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                        CallRecord::whereKey($record->id)
+                            ->where(fn ($query) => $query->whereNull('recording_reference')->orWhere('recording_reference', ''))
+                            ->update(['recording_reference' => 'VitalPBX CDR '.$externalId]);
+                    }
                     $isNew ? $imported++ : $updated++;
                 }
 
@@ -184,6 +180,94 @@ class VitalPbxCallHistory
         $connection->update(['settings' => $settings, 'last_connected_at' => $end]);
 
         return ['imported' => $imported, 'updated' => $updated, 'skipped' => $skipped, 'from' => $start, 'to' => $end];
+    }
+
+    public function openRecording(CallRecord $call): ?Response
+    {
+        [$baseUrl, , $request] = $this->cdrClient($call->pbxConnection);
+        $request->withoutRedirecting();
+        $timestamp = $call->started_at->timestamp;
+
+        for ($page = 1; $page <= 100; $page++) {
+            $response = $request->get($baseUrl.'/api/v2/cdr', [
+                'start_date' => $timestamp - 5,
+                'end_date' => $timestamp + 5,
+                'limit' => 250,
+                'page' => $page,
+                'order_by' => 'calldate',
+                'order_type' => 'desc',
+                'call_history' => 'no',
+            ]);
+            $rows = $response->json('data.result');
+            if (! $response->successful() || ! is_array($rows) || ! array_is_list($rows)) {
+                throw new RuntimeException('VitalPBX could not look up the call recording.');
+            }
+
+            foreach ($rows as $row) {
+                if (is_array($row) && $this->externalId($row) === $call->external_id) {
+                    $url = $this->firstScalar($row, ['recording_url']);
+                    if (! $this->isRecordingUrl($url, $baseUrl)) {
+                        return null;
+                    }
+
+                    // The URL authorizes playback by itself. Do not attach the CDR API key.
+                    return Http::withoutRedirecting()
+                        ->connectTimeout(5)
+                        ->withOptions(['stream' => true, 'read_timeout' => 15])
+                        ->get($url);
+                }
+            }
+
+            if ($response->json('data.meta.has_next') !== true) {
+                return null;
+            }
+            if ($response->json('data.meta.next_page') !== $page + 1) {
+                throw new RuntimeException('VitalPBX returned an invalid recording lookup page.');
+            }
+        }
+
+        throw new RuntimeException('VitalPBX recording lookup exceeded the page limit.');
+    }
+
+    private function isRecordingUrl(?string $url, string $baseUrl): bool
+    {
+        if (! filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        $parts = parse_url($url);
+        $origin = parse_url($baseUrl);
+        $path = rawurldecode($parts['path'] ?? '');
+
+        return ($parts['scheme'] ?? null) === 'https'
+            && strcasecmp($parts['host'] ?? '', $origin['host'] ?? '') === 0
+            && ($parts['port'] ?? 443) === ($origin['port'] ?? 443)
+            && ! isset($parts['user']) && ! isset($parts['pass'])
+            && str_starts_with($path, '/vrecordings/')
+            && ! preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\\\\%\x00-\x1f\x7f]~', $path);
+    }
+
+    /** @return array{string, string, PendingRequest} */
+    private function cdrClient(PbxConnection $connection): array
+    {
+        $baseUrl = rtrim((string) ($connection->base_url ?: config('vitalpbx.base_url')), '/');
+        $apiKey = (string) ($connection->api_token ?: config('vitalpbx.api_key'));
+
+        if ($baseUrl === '' || $apiKey === '') {
+            throw new RuntimeException('Configure the VitalPBX API URL and key in the application .env or PBX profile.');
+        }
+        if (parse_url($baseUrl, PHP_URL_SCHEME) !== 'https') {
+            throw new RuntimeException('VitalPBX API requests require HTTPS.');
+        }
+
+        $timeout = max(1, (int) config('vitalpbx.timeout', 10));
+        $request = Http::acceptJson()->withHeader('app-key', $apiKey)
+            ->connectTimeout(min(5, $timeout))->timeout($timeout);
+        if (filled(config('vitalpbx.tenant'))) {
+            $request->withHeader('tenant', (string) config('vitalpbx.tenant'));
+        }
+
+        return [$baseUrl, $apiKey, $request];
     }
 
     private function findCallList(array $payload): ?array

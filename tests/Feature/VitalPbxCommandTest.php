@@ -172,6 +172,42 @@ class VitalPbxCommandTest extends TestCase
         $this->assertNull($call->fresh()->connection_id);
     }
 
+    public function test_live_monitoring_updates_only_for_a_valid_signed_event_and_mapping(): void
+    {
+        $profile = $this->createPbxProfile();
+        $profile->update(['is_active' => true]);
+        $mapping = $profile->extensions()->create(['user_id' => $this->admin->id, 'extension' => '200']);
+        $this->actingAsVerified($this->admin);
+        $page = route('customer-experience.live-monitoring');
+        $this->get($page)->assertOk()->assertSee('Waiting for activity');
+
+        $url = route('api.pbx.events', $profile);
+        $timestamp = (string) now()->timestamp;
+        $headers = [
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+            'X-PBX-Timestamp' => $timestamp,
+        ];
+        $event = ['event' => 'agent.activity', 'extension' => '200', 'availability' => 'busy'];
+        $body = json_encode($event);
+        $this->call('POST', $url, [], [], [], $this->transformHeadersToServerVars($headers), $body)
+            ->assertUnauthorized();
+        $this->assertNull($mapping->fresh()->activity_at);
+
+        $unmappedBody = json_encode([...$event, 'extension' => '999']);
+        $headers['X-PBX-Signature'] = hash_hmac('sha256', $timestamp.'.'.$unmappedBody, $profile->webhook_secret);
+        $this->call('POST', $url, [], [], [], $this->transformHeadersToServerVars($headers), $unmappedBody)
+            ->assertOk()->assertJsonPath('applied', false);
+
+        $headers['X-PBX-Signature'] = hash_hmac('sha256', $timestamp.'.'.$body, $profile->webhook_secret);
+        $this->call('POST', $url, [], [], [], $this->transformHeadersToServerVars($headers), $body)
+            ->assertOk()->assertJsonPath('applied', true);
+
+        $this->assertSame('busy', $mapping->fresh()->availability);
+        $this->assertNotNull($mapping->fresh()->activity_at);
+        $this->get($page)->assertOk()->assertSee('Last reported availability')->assertDontSee('Waiting for activity');
+    }
+
     public function test_pbx_profile_management_requires_permission_and_active_organization(): void
     {
         $profile = $this->createPbxProfile();
@@ -247,6 +283,120 @@ class VitalPbxCommandTest extends TestCase
 
         Http::assertSentCount(2);
         $this->assertSame($profile->settings, $profile->fresh()->settings);
+    }
+
+    public function test_call_sync_backfills_recording_references_without_saving_playback_urls(): void
+    {
+        $profile = $this->createPbxProfile();
+        $call = ['organization_id' => $profile->organization_id, 'direction' => 'inbound', 'status' => 'answered'];
+        $existing = $profile->callRecords()->create([...$call, 'external_id' => 'call-1']);
+        $preserved = $profile->callRecords()->create([
+            ...$call,
+            'external_id' => 'call-2',
+            'recording_reference' => 'Approved PBX reference',
+            'recording_expires_at' => now()->addDays(7),
+        ]);
+        $page = $this->cdrPage(1, null);
+        $page['data']['result'][0]['recording_url'] = 'https://pbx.example.test/vrecordings/playback-secret/call.wav';
+        $page['data']['result'][] = [...$page['data']['result'][0], 'uniqueid' => 'call-2'];
+        $page['data']['result'][] = [...$page['data']['result'][0], 'uniqueid' => 'call-3', 'recording_url' => ''];
+        Http::preventStrayRequests();
+        Http::fake(['https://pbx.example.test/api/v2/cdr?*' => Http::response($page)]);
+
+        $this->artisan('vitalpbx:sync-calls')->assertSuccessful();
+
+        $this->assertSame('VitalPBX CDR call-1', $existing->fresh()->recording_reference);
+        $this->assertSame('Approved PBX reference', $preserved->fresh()->recording_reference);
+        $this->assertEquals($preserved->recording_expires_at, $preserved->fresh()->recording_expires_at);
+        $this->assertNull($profile->callRecords()->where('external_id', 'call-3')->firstOrFail()->recording_reference);
+        $this->actingAsVerified($this->admin)
+            ->get(route('customer-experience.recordings'))
+            ->assertOk()
+            ->assertSee('VitalPBX CDR call-1')
+            ->assertDontSee('playback-secret');
+    }
+
+    public function test_recordings_page_streams_the_matching_pbx_call_without_revealing_the_playback_url(): void
+    {
+        $profile = $this->createPbxProfile();
+        $call = $profile->callRecords()->create([
+            'organization_id' => $profile->organization_id,
+            'external_id' => 'call-a',
+            'direction' => 'inbound',
+            'status' => 'answered',
+            'from_number' => '+12025550101',
+            'started_at' => now(),
+            'recording_reference' => 'VitalPBX CDR call-a',
+        ]);
+        $profile->callRecords()->create([
+            'organization_id' => $profile->organization_id,
+            'external_id' => 'call-b',
+            'direction' => 'outbound',
+            'status' => 'answered',
+            'to_number' => '+12025550102',
+            'started_at' => now(),
+            'recording_reference' => 'VitalPBX CDR call-b',
+        ]);
+        $endpoint = route('customer-experience.recordings.audio', $call);
+        $playbackUrl = 'https://pbx.example.test/vrecordings/playback-secret/call.wav';
+        $fixture = 'fake wav bytes';
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://pbx.example.test/api/v2/cdr?*' => Http::response([
+                'data' => ['result' => [
+                    ['uniqueid' => 'other-call', 'recording_url' => 'https://pbx.example.test/vrecordings/other.wav'],
+                    ['uniqueid' => 'call-a', 'recording_url' => $playbackUrl],
+                ]],
+            ]),
+            $playbackUrl => Http::response($fixture, 200, [
+                'Content-Type' => 'audio/x-wav',
+                'Content-Length' => strlen($fixture),
+            ]),
+        ]);
+
+        $this->actingAsVerified($this->admin)->get(route('customer-experience.recordings'))
+            ->assertOk()->assertSee($endpoint)->assertSee('+12025550101')->assertSee('+12025550102')
+            ->assertDontSee('playback-secret');
+        $response = $this->get($endpoint)
+            ->assertOk()->assertHeader('Content-Type', 'audio/wav')->assertHeaderMissing('Location');
+        $this->assertSame($fixture, $response->streamedContent());
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        Http::assertSent(fn ($request) => $request->url() === $playbackUrl && ! $request->hasHeader('app-key'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_recording_playback_blocks_unauthorized_expired_and_external_audio_requests(): void
+    {
+        $profile = $this->createPbxProfile();
+        $call = $profile->callRecords()->create([
+            'organization_id' => $profile->organization_id,
+            'external_id' => 'call-a',
+            'direction' => 'inbound',
+            'status' => 'answered',
+            'started_at' => now(),
+            'recording_reference' => 'VitalPBX CDR call-a',
+        ]);
+        $endpoint = route('customer-experience.recordings.audio', $call);
+        $viewer = User::factory()->create(['active_organization_id' => $profile->organization_id, 'status' => 'active']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://pbx.example.test/api/v2/cdr?*' => Http::response([
+                'data' => ['result' => [['uniqueid' => 'call-a', 'recording_url' => 'https://elsewhere.example.test/vrecordings/call.wav']]],
+            ]),
+        ]);
+
+        $this->actingAsVerified($viewer)->get($endpoint)->assertForbidden();
+        $this->actingAsVerified($this->admin);
+        $otherOrg = Organization::create(['name' => 'Other organization', 'code' => 'OTHER']);
+        $call->update(['organization_id' => $otherOrg->id]);
+        $this->get($endpoint)->assertNotFound();
+        $call->update(['organization_id' => $profile->organization_id, 'recording_expires_at' => now()->subMinute()]);
+        $this->get($endpoint)->assertNotFound();
+        Http::assertNothingSent();
+
+        $call->update(['recording_expires_at' => null]);
+        $this->get($endpoint)->assertNotFound();
+        Http::assertSentCount(1);
     }
 
     public function test_call_sync_preserves_the_watermark_when_more_than_100_pages_remain(): void

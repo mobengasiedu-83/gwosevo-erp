@@ -21,17 +21,15 @@
                     @endif
                 </div>
                 @can('calls.configure')
-                    <div class="flex flex-wrap items-end gap-2">
-                        <form method="POST" action="{{ route('contact-centre.connections.calls.sync', $connection) }}" class="form-inline">
+                    <div class="min-w-0 max-w-full overflow-x-auto p-1">
+                        <form method="POST" action="{{ route('contact-centre.connections.calls.sync', $connection) }}" class="flex w-max items-center gap-2">
                             @csrf
-                            <label class="form-field-short">Lookback (days)
-                                <input name="lookback_days" type="number" min="1" max="365" value="{{ config('vitalpbx.cdr_initial_lookback_days', 7) }}">
-                            </label>
-                            <button class="workspace-action workspace-action--compact">Sync call history</button>
-                        </form>
-                        <form method="POST" action="{{ route('contact-centre.connections.extensions.sync', $connection) }}">
-                            @csrf
-                            <button class="workspace-action workspace-action--compact">Sync extensions</button>
+                            <label for="pbx-lookback-{{ $connection->id }}" class="whitespace-nowrap">Lookback (days)</label>
+                            <div class="w-20">
+                                <input id="pbx-lookback-{{ $connection->id }}" name="lookback_days" type="number" min="1" max="365" value="{{ config('vitalpbx.cdr_initial_lookback_days', 7) }}">
+                            </div>
+                            <button type="submit" class="workspace-action workspace-action--compact whitespace-nowrap">Sync call history</button>
+                            <button type="submit" class="workspace-action workspace-action--compact whitespace-nowrap" formaction="{{ route('contact-centre.connections.extensions.sync', $connection) }}" formnovalidate>Sync extensions</button>
                         </form>
                     </div>
                 @endcan

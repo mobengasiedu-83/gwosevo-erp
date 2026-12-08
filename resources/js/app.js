@@ -2,6 +2,28 @@ import './bootstrap';
 
 // Progressive UI behavior; authorization and all mutations remain server-side.
 const ui = () => {
+    const audio = document.querySelector('[data-recording-player]');
+    const status = document.querySelector('[data-recording-status]');
+    if (audio && status) {
+        audio.addEventListener('playing', () => { status.textContent = ''; });
+        audio.addEventListener('error', () => { status.textContent = 'Recording could not be played.'; });
+        document.querySelectorAll('[data-recording-play]').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const controls = button.closest('[data-recording-controls]');
+                controls.append(audio);
+                controls.after(status);
+                audio.hidden = false;
+                status.textContent = 'Loading recording…';
+                audio.src = button.dataset.recordingPlay;
+                try {
+                    await audio.play();
+                } catch (error) {
+                    if (error.name !== 'AbortError') status.textContent = 'Recording could not be played.';
+                }
+            });
+        });
+    }
+
     const sidebar = document.getElementById('workspace-sidebar');
     const sidebarNavigation = document.querySelector('.sidebar-navigation');
     const navigationUser = sidebarNavigation?.dataset.navUser ?? 'anonymous';

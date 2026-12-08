@@ -24,27 +24,31 @@
 
     <div class="grid items-start gap-5 xl:grid-cols-3">
         <section class="min-w-0 rounded bg-white p-4 shadow-sm xl:col-span-2" aria-labelledby="call-records-heading">
-            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 id="call-records-heading" class="text-xl font-semibold">Call records</h2>
-                <form class="form-inline" role="search" aria-label="Filter call records">
-                    <label>Queue
-                        <select name="queue">
-                            <option value="">All queues</option>
-                            @foreach($queues as $queue)
-                                <option @selected(request('queue') === $queue)>{{ $queue }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                    <label>Outcome
-                        <select name="status">
-                            <option value="">All outcomes</option>
-                            @foreach(['answered', 'missed', 'abandoned'] as $status)
+                <div class="min-w-0 max-w-full overflow-x-auto p-1">
+                    <form class="flex w-max items-center gap-2" role="search" aria-label="Filter call records">
+                        <label for="centre-call-queue">Queue</label>
+                        <div class="w-32">
+                            <select id="centre-call-queue" name="queue">
+                                <option value="">All queues</option>
+                                @foreach($queues as $queue)
+                                    <option @selected(request('queue') === $queue)>{{ $queue }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <label for="centre-call-status">Outcome</label>
+                        <div class="w-36">
+                            <select id="centre-call-status" name="status">
+                                <option value="">All outcomes</option>
+                                @foreach(['answered', 'missed', 'abandoned'] as $status)
                                     <option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst($status) }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                    <button class="workspace-action workspace-action--compact">Filter</button>
-                </form>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="workspace-action workspace-action--compact">Filter</button>
+                    </form>
+                </div>
             </div>
 
             <div class="table-wrap" role="region" aria-labelledby="call-records-heading" tabindex="0">

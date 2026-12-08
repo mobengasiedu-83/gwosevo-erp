@@ -201,7 +201,12 @@ class ContactCentreController extends Controller
         abort_unless($timestamp && abs(now()->timestamp-$timestamp)<=300 && hash_equals(hash_hmac('sha256',$timestamp.'.'.$request->getContent(),$connection->webhook_secret),$signature),401);
         $this->enabled();
         $event=$request->validate(['event'=>['required',Rule::in(['call.completed','agent.activity'])],'id'=>['required_if:event,call.completed','nullable','string','max:150'],'direction'=>['required_if:event,call.completed',Rule::in(['inbound','outbound'])],'status'=>['required_if:event,call.completed',Rule::in(['answered','missed','abandoned'])],'from'=>['nullable','string','max:40'],'to'=>['nullable','string','max:40'],'queue'=>['nullable','string','max:100'],'extension'=>['required_if:event,agent.activity','nullable','string','max:32'],'availability'=>['nullable',Rule::in(['available','busy','away','offline','unknown'])],'started_at'=>['nullable','date'],'answered_at'=>['nullable','date'],'ended_at'=>['nullable','date'],'wait_seconds'=>['nullable','integer','min:0'],'duration_seconds'=>['nullable','integer','min:0'],'recording_reference'=>['nullable','string','max:255']]);
-        if($event['event']==='agent.activity'){$ext=PbxExtension::where('connection_id',$connection->id)->where('extension',$event['extension']??'')->first();if($ext){$ext->update(['availability'=>$event['availability']??'unknown','activity_at'=>now()]);}return response()->json(['accepted'=>true]);}
+        if ($event['event'] === 'agent.activity') {
+            $extension = $connection->extensions()->where('extension', $event['extension'])->first();
+            $extension?->update(['availability' => $event['availability'] ?? 'unknown', 'activity_at' => now()]);
+
+            return response()->json(['accepted' => true, 'applied' => $extension !== null]);
+        }
         $number=($event['direction']==='inbound'?($event['from']??null):($event['to']??null));$digits=preg_replace('/\D+/','',$number??'');$org=(int)$connection->organization_id;
         $contact=$digits?Contact::where('organization_id',$org)->get()->first(fn($c)=>preg_replace('/\D+/','',$c->phone??'')===$digits):null;
         $account=$contact?Account::where('organization_id',$org)->find($contact->account_id):($digits?Account::where('organization_id',$org)->get()->first(fn($a)=>preg_replace('/\D+/','',$a->phone??'')===$digits):null);

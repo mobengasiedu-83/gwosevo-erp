@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\ContactCentre\VitalPbxCallHistory;
 use App\Http\Controllers\Controller;
 use App\Models\CallEvaluation;
 use App\Models\CallEvaluationForm;
@@ -10,8 +11,11 @@ use App\Models\CallRecord;
 use App\Models\PbxExtension;
 use App\Models\Ticket;
 use App\Models\TicketSlaPolicy;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerExperienceController extends Controller
 {
@@ -58,8 +62,57 @@ class CustomerExperienceController extends Controller
         $this->enabled();
         abort_unless($request->user()->can('calls.recordings.view'), 403);
         $organizationId = $this->organization($request);
-        $calls = CallRecord::where('organization_id', $organizationId)->whereNotNull('recording_reference')->with(['agent', 'contact', 'account'])->latest('started_at')->paginate(25)->withQueryString();
+        $calls = CallRecord::where('organization_id', $organizationId)->whereNotNull('recording_reference')->with(['agent', 'contact', 'account', 'pbxConnection'])->latest('started_at')->paginate(25)->withQueryString();
         return view('customer-experience.recordings', compact('calls'));
+    }
+
+    public function playRecording(Request $request, CallRecord $call, VitalPbxCallHistory $callHistory): StreamedResponse
+    {
+        $this->enabled();
+        abort_unless($request->user()->can('calls.recordings.view'), 403);
+        abort_unless((int) $call->organization_id === $this->organization($request), 404);
+        abort_unless($call->canPlayVitalPbxRecording(), 404, 'This recording is unavailable.');
+
+        try {
+            $audio = $callHistory->openRecording($call);
+        } catch (ConnectionException|RuntimeException) {
+            abort(502, 'VitalPBX could not serve the recording.');
+        }
+
+        abort_if($audio === null, 404, 'This recording is unavailable.');
+        $body = $audio->toPsrResponse()->getBody();
+        $type = strtolower(trim(explode(';', $audio->header('Content-Type') ?? '', 2)[0]));
+        if ($audio->status() !== 200 || ! in_array($type, ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/ogg', 'audio/mp4', 'audio/webm'], true)) {
+            $body->close();
+            abort(in_array($audio->status(), [403, 404, 410], true) ? 404 : 502, 'This recording is unavailable.');
+        }
+        $headers = [
+            'Content-Type' => $type === 'audio/x-wav' ? 'audio/wav' : $type,
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Accel-Buffering' => 'no',
+        ];
+        $length = $audio->header('Content-Length') ?? '';
+        if (ctype_digit($length) && in_array($audio->header('Content-Encoding'), [null, '', 'identity'], true)) {
+            $headers['Content-Length'] = $length;
+        }
+
+        return response()->stream(function () use ($body) {
+            try {
+                while (! $body->eof() && ! connection_aborted()) {
+                    $chunk = $body->read(64 * 1024);
+                    if ($chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                }
+            } catch (RuntimeException) {
+                // End the incomplete stream without exposing the upstream request.
+            } finally {
+                $body->close();
+            }
+        }, 200, $headers);
     }
 
     public function qualityAssurance(Request $request)

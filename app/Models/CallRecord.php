@@ -8,5 +8,16 @@ class CallRecord extends Model
     public function agent() { return $this->belongsTo(User::class, 'agent_id'); }
     public function account() { return $this->belongsTo(Account::class); }
     public function contact() { return $this->belongsTo(Contact::class); }
+    public function pbxConnection() { return $this->belongsTo(PbxConnection::class, 'connection_id'); }
     public function evaluations() { return $this->hasMany(CallEvaluation::class); }
+
+    public function canPlayVitalPbxRecording(): bool
+    {
+        return filled($this->recording_reference)
+            && filled($this->external_id)
+            && $this->started_at !== null
+            && $this->recording_expires_at?->isPast() !== true
+            && $this->pbxConnection?->driver === 'vitalpbx'
+            && (int) $this->pbxConnection->organization_id === (int) $this->organization_id;
+    }
 }

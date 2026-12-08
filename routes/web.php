@@ -302,6 +302,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/live-monitoring', [CustomerExperienceController::class, 'liveMonitoring'])->name('live-monitoring');
         Route::get('/call-records', [CustomerExperienceController::class, 'callRecords'])->name('call-records');
         Route::get('/recordings', [CustomerExperienceController::class, 'recordings'])->name('recordings');
+        Route::get('/recordings/{call}/audio', [CustomerExperienceController::class, 'playRecording'])->whereNumber('call')->middleware('throttle:30,1')->name('recordings.audio');
         Route::get('/quality-assurance', [CustomerExperienceController::class, 'qualityAssurance'])->name('quality-assurance');
         Route::get('/sla', [CustomerExperienceController::class, 'sla'])->name('sla');
         Route::get('/feedback', [CustomerExperienceController::class, 'feedback'])->name('feedback');
