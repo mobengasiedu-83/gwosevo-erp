@@ -6,7 +6,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\CalendarSyncConnection;
 use App\Models\CalendarSyncAppSetting;
-use App\Notifications\WorkspaceTaskAssignedNotification;
+use App\Notifications\TaskAssignedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,27 +94,16 @@ class WorkspaceController extends Controller
             ...$data, 'organization_id' => $organization->id, 'created_by' => $request->user()->id,
             'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $assignmentPreference = DB::table('automation_preferences')->where('organization_id', $organization->id)
-            ->where('user_id', $data['assigned_to'])->where('event_key', 'workspace.task.assigned')->first();
-        if ((int) $data['assigned_to'] !== (int) $request->user()->id) {
-            $assignee = User::findOrFail($data['assigned_to']);
-            $channels = [];
-            if ($assignmentPreference?->in_app ?? true) {
-                $channels[] = 'database';
-            }
-            if (($assignmentPreference?->email ?? false) && filled($assignee->email)) {
-                $channels[] = 'mail';
-            }
-            if ($channels !== []) {
-                $assignee->notify(new WorkspaceTaskAssignedNotification(
-                    title: $data['title'],
-                    description: $data['description'] ?? null,
-                    dueAt: $data['due_at'] ?? null,
-                    organizationId: (int) $organization->id,
-                    channels: $channels,
-                ));
-            }
-        }
+        $assignee = User::findOrFail($data['assigned_to']);
+        $assignee->notify(new TaskAssignedNotification(
+            title: $data['title'],
+            description: $data['description'] ?? null,
+            dueAt: $data['due_at'] ?? null,
+            organizationId: (int) $organization->id,
+            url: route('workspace.tasks.index'),
+            eventKey: 'workspace.task.assigned',
+            assignmentContext: 'your workspace',
+        ));
 
         return to_route('workspace.tasks.index')->with('success', 'Task created and assigned.');
     }
@@ -278,7 +267,6 @@ class WorkspaceController extends Controller
         $events = [
             'approval.requested' => 'Approval requests', 'approval.decided' => 'Approval decisions',
             'automation.reminder' => 'Workflow reminders', 'system.alert' => 'System alerts',
-            'workspace.task.assigned' => 'Task assignments (in-app)',
             'workspace.calendar.reminder' => 'Calendar reminders (in-app)',
         ];
 
@@ -317,7 +305,7 @@ class WorkspaceController extends Controller
     {
         $organization = $this->organization($request);
         $data = $request->validate([
-            'event_key' => ['required', Rule::in(['approval.requested', 'approval.decided', 'automation.reminder', 'system.alert', 'workspace.task.assigned', 'workspace.calendar.reminder'])],
+            'event_key' => ['required', Rule::in(['approval.requested', 'approval.decided', 'automation.reminder', 'system.alert', 'workspace.calendar.reminder'])],
             'in_app' => ['nullable', 'boolean'], 'email' => ['nullable', 'boolean'], 'sms' => ['nullable', 'boolean'],
         ]);
         DB::table('automation_preferences')->updateOrInsert(

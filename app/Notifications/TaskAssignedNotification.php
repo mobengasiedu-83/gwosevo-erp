@@ -6,22 +6,28 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class WorkspaceTaskAssignedNotification extends Notification
+class TaskAssignedNotification extends Notification
 {
     use Queueable;
 
-    /** @param array<int, string> $channels */
     public function __construct(
         private readonly string $title,
         private readonly ?string $description,
         private readonly ?string $dueAt,
         private readonly int $organizationId,
-        private readonly array $channels,
+        private readonly string $url,
+        private readonly string $eventKey,
+        private readonly string $assignmentContext,
     ) {}
 
     public function via(object $notifiable): array
     {
-        return $this->channels;
+        $channels = ['database'];
+        if (filled($notifiable->email ?? null)) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
     }
 
     public function toDatabase(object $notifiable): array
@@ -29,8 +35,8 @@ class WorkspaceTaskAssignedNotification extends Notification
         return [
             'title' => 'A task was assigned to you',
             'body' => $this->title,
-            'url' => route('workspace.tasks.index'),
-            'event_key' => 'workspace.task.assigned',
+            'url' => $this->url,
+            'event_key' => $this->eventKey,
             'organization_id' => $this->organizationId,
         ];
     }
@@ -40,7 +46,7 @@ class WorkspaceTaskAssignedNotification extends Notification
         $mail = (new MailMessage)
             ->subject('A task was assigned to you: '.$this->title)
             ->greeting('Hello '.$notifiable->name)
-            ->line('You have been assigned a task in your workspace.')
+            ->line('You have been assigned a task in '.$this->assignmentContext.'.')
             ->line('Task: '.$this->title);
 
         if (filled($this->description)) {
@@ -51,6 +57,6 @@ class WorkspaceTaskAssignedNotification extends Notification
             $mail->line('Due: '.$this->dueAt);
         }
 
-        return $mail->action('View your tasks', route('workspace.tasks.index'));
+        return $mail->action('View your task', $this->url);
     }
 }

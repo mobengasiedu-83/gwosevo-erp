@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
 use App\Models\Organization;
+use App\Models\User;
+use App\Notifications\TaskAssignedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -121,9 +123,69 @@ class ProjectsController extends Controller
 
     public function workstreamStore(Request $request,int $project){$this->enabled();$org=$this->org($request);$p=$this->project($request,$org,$project);abort_unless($this->has($request,'projects.manage'),403);$d=$request->validate(['name'=>['required','string','max:160'],'department_name'=>['nullable','string','max:120'],'lead_user_id'=>['nullable','integer']]);if($d['lead_user_id']??null)$this->member($request,$org,$d['lead_user_id']);DB::table('project_workstreams')->insert([...$d,'organization_id'=>$org->id,'project_id'=>$p->id,'created_at'=>now(),'updated_at'=>now()]);return back()->with('success','Workstream added.');}
 
-    public function taskStore(Request $request,int $project){$this->enabled();$org=$this->org($request);$p=$this->project($request,$org,$project);abort_unless($this->has($request,'projects.tasks.manage')||$this->has($request,'projects.manage'),403);$d=$request->validate(['title'=>['required','string','max:200'],'description'=>['nullable','string','max:10000'],'workstream_id'=>['nullable','integer'],'parent_task_id'=>['nullable','integer'],'owner_id'=>['nullable','integer'],'priority'=>['required',Rule::in(['low','medium','high','urgent'])],'status'=>['required',Rule::in(['backlog','todo','in_progress','blocked','pending_approval','done','cancelled'])],'starts_on'=>['nullable','date'],'due_on'=>['nullable','date',...($request->filled('starts_on')?['after_or_equal:starts_on']:[])],'estimate_hours'=>['nullable','numeric','min:0','max:100000'],'is_deliverable'=>['nullable','boolean']]);
-        if($d['workstream_id']??null)abort_unless(DB::table('project_workstreams')->where('project_id',$p->id)->where('id',$d['workstream_id'])->exists(),422);if($d['parent_task_id']??null)abort_unless(DB::table('project_tasks')->where('project_id',$p->id)->where('id',$d['parent_task_id'])->exists(),422);if($d['owner_id']??null){$this->member($request,$org,$d['owner_id']);abort_unless($this->has($request,'projects.tasks.assign')||$d['owner_id']==$request->user()->id||$this->has($request,'projects.manage'),403);}
-        $id=DB::table('project_tasks')->insertGetId([...$d,'organization_id'=>$org->id,'project_id'=>$p->id,'created_by'=>$request->user()->id,'is_deliverable'=>(bool)($d['is_deliverable']??false),'approval_status'=>($d['is_deliverable']??false)?'pending':'not_required','created_at'=>now(),'updated_at'=>now()]);AdminAudit::record('projects.task.created','project_tasks',$id,null,$d,$org->id);return back()->with('success','Task added to the project.');}
+    public function taskStore(Request $request, int $project)
+    {
+        $this->enabled();
+        $organization = $this->org($request);
+        $projectRecord = $this->project($request, $organization, $project);
+        abort_unless($this->has($request, 'projects.tasks.manage') || $this->has($request, 'projects.manage'), 403);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'workstream_id' => ['nullable', 'integer'],
+            'parent_task_id' => ['nullable', 'integer'],
+            'owner_id' => ['nullable', 'integer'],
+            'priority' => ['required', Rule::in(['low', 'medium', 'high', 'urgent'])],
+            'status' => ['required', Rule::in(['backlog', 'todo', 'in_progress', 'blocked', 'pending_approval', 'done', 'cancelled'])],
+            'starts_on' => ['nullable', 'date'],
+            'due_on' => ['nullable', 'date', ...($request->filled('starts_on') ? ['after_or_equal:starts_on'] : [])],
+            'estimate_hours' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'is_deliverable' => ['nullable', 'boolean'],
+        ]);
+
+        if ($data['workstream_id'] ?? null) {
+            abort_unless(DB::table('project_workstreams')->where('project_id', $projectRecord->id)->where('id', $data['workstream_id'])->exists(), 422);
+        }
+        if ($data['parent_task_id'] ?? null) {
+            abort_unless(DB::table('project_tasks')->where('project_id', $projectRecord->id)->where('id', $data['parent_task_id'])->exists(), 422);
+        }
+        if ($data['owner_id'] ?? null) {
+            $this->member($request, $organization, $data['owner_id']);
+            abort_unless(
+                $this->has($request, 'projects.tasks.assign')
+                    || (int) $data['owner_id'] === (int) $request->user()->id
+                    || $this->has($request, 'projects.manage'),
+                403,
+            );
+        }
+
+        $taskId = DB::table('project_tasks')->insertGetId([
+            ...$data,
+            'organization_id' => $organization->id,
+            'project_id' => $projectRecord->id,
+            'created_by' => $request->user()->id,
+            'is_deliverable' => (bool) ($data['is_deliverable'] ?? false),
+            'approval_status' => ($data['is_deliverable'] ?? false) ? 'pending' : 'not_required',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        AdminAudit::record('projects.task.created', 'project_tasks', $taskId, null, $data, $organization->id);
+
+        if ($data['owner_id'] ?? null) {
+            User::findOrFail($data['owner_id'])->notify(new TaskAssignedNotification(
+                title: $data['title'],
+                description: $data['description'] ?? null,
+                dueAt: $data['due_on'] ?? null,
+                organizationId: (int) $organization->id,
+                url: route('projects.show', $projectRecord->id),
+                eventKey: 'project.task.assigned',
+                assignmentContext: 'project '.$projectRecord->name,
+            ));
+        }
+
+        return back()->with('success', 'Task added to the project.');
+    }
 
     public function taskUpdate(Request $request, int $task)
     {

@@ -115,6 +115,7 @@ Route::middleware('auth')->group(function () {
             ->whereIn('section', ['status', 'connectors', 'registry', 'api-tokens', 'health'])
             ->name('sections');
         Route::put('/calendar/{provider}/application', [IntegrationController::class, 'calendarAppUpdate'])->whereIn('provider', ['google', 'microsoft'])->name('calendar.application.update');
+        Route::put('/sharepoint/application', [IntegrationController::class, 'microsoftGraphAppUpdate'])->name('sharepoint.application.update');
         Route::put('/google-analytics/application', [IntegrationController::class, 'googleAnalyticsAppUpdate'])->name('google-analytics.application.update');
         Route::put('/google-analytics/connection', [IntegrationController::class, 'googleAnalyticsConnectionUpdate'])->name('google-analytics.connection.update');
         Route::post('/google-analytics/connect', [IntegrationController::class, 'googleAnalyticsOAuthStart'])->middleware('throttle:6,1')->name('google-analytics.connect');
@@ -151,6 +152,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/spaces', [KnowledgeController::class, 'createSpace'])->name('spaces.store');
         Route::post('/microsoft-365', [KnowledgeController::class, 'saveSync'])->name('microsoft-365.store');
         Route::post('/microsoft-365/{connection}/sync', [KnowledgeController::class, 'syncMicrosoft'])->whereNumber('connection')->middleware('throttle:5,1')->name('microsoft-365.sync');
+        Route::get('/microsoft-365/{connection}/browse', [KnowledgeController::class, 'browseMicrosoft'])->whereNumber('connection')->middleware('throttle:60,1')->name('microsoft-365.browse');
+        Route::get('/microsoft-365/{connection}/download', [KnowledgeController::class, 'downloadMicrosoft'])->whereNumber('connection')->middleware('throttle:30,1')->name('microsoft-365.download');
         Route::post('/categories', [KnowledgeController::class, 'createCategory'])->name('categories.store');
         Route::post('/articles', [KnowledgeController::class, 'createArticle'])->name('articles.store');
         Route::put('/articles/{article}', [KnowledgeController::class, 'updateArticle'])->whereNumber('article')->name('articles.update');

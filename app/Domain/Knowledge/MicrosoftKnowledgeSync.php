@@ -3,22 +3,20 @@
 namespace App\Domain\Knowledge;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class MicrosoftKnowledgeSync
 {
+    public function __construct(private readonly MicrosoftGraphAppClient $graph) {}
+
     /** @return array{created:int,updated:int,deleted:int,skipped:int} */
     public function sync(object $connection, int $organizationId, int $userId, DocumentTextExtractor $extractor): array
     {
-        $credentials = json_decode(decrypt($connection->encrypted_credentials), true, flags: JSON_THROW_ON_ERROR);
-        $tenant = config('knowledge.graph_tenant_id'); $client = config('knowledge.graph_client_id'); $secret = config('knowledge.graph_client_secret');
-        if (! $tenant || ! $client || ! $secret) throw new RuntimeException('Set the Microsoft Graph tenant ID, client ID, and client secret in the environment first.');
-
-        $token = Http::asForm()->timeout(20)->post('https://login.microsoftonline.com/'.rawurlencode($tenant).'/oauth2/v2.0/token', ['client_id' => $client, 'client_secret' => $secret, 'grant_type' => 'client_credentials', 'scope' => 'https://graph.microsoft.com/.default'])->throw()->json('access_token');
-        if (! is_string($token) || $token === '') throw new RuntimeException('Microsoft identity did not return an application access token.');
-        $clientApi = Http::withToken($token)->acceptJson()->timeout(30);
+        $credentials = json_decode(Crypt::decryptString($connection->encrypted_credentials), true, flags: JSON_THROW_ON_ERROR);
+        $clientApi = $this->graph->request();
         $url = 'https://graph.microsoft.com/v1.0/drives/'.rawurlencode($credentials['drive_id']).'/items/'.rawurlencode($credentials['folder_id']).'/children?$select=id,name,size,lastModifiedDateTime,file,folder,eTag,@microsoft.graph.downloadUrl&$top=100';
         $files = [];
         do {

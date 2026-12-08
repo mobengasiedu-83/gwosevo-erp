@@ -11,7 +11,7 @@ Menu entries are shown according to module availability and the current user's p
 ## Workflows
 
 - **Projects:** create and manage organization projects, owners, members, workstreams, client, budget, dates and status.
-- **Tasks:** create tasks and subtasks, assign owners, set due dates and estimates, record priority and status, and track dependencies. Circular dependency chains are rejected.
+- **Tasks:** create tasks and subtasks, assign owners, set due dates and estimates, record priority and status, and track dependencies. Every assigned task sends the owner an in-app notification and an email when they have an email address and mail delivery is configured, including when the creator assigns a task to themself. Circular dependency chains are rejected.
 - **Milestones:** record project checkpoints and dates, track status, and require sign-off where configured.
 - **Timesheets:** record dated hours against an assigned task and view entries in the authorized project scope. Project owners can record their own time; `projects.time.manage` allows broader entry.
 - **Risks:** record risks and issues with probability, impact, owner, due date and mitigation.

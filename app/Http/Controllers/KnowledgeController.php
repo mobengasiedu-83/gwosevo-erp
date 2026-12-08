@@ -6,9 +6,12 @@ use App\Domain\Administration\Modules;
 use App\Domain\Knowledge\DocumentTextExtractor;
 use App\Domain\Knowledge\KnowledgeAssistant;
 use App\Domain\Knowledge\KnowledgeVectorIndex;
+use App\Domain\Knowledge\MicrosoftSharePointBrowser;
 use App\Domain\Knowledge\MicrosoftKnowledgeSync;
 use App\Domain\Administration\AdminAudit;
+use App\Models\MicrosoftGraphAppSetting;
 use Illuminate\Http\Request;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
@@ -97,12 +100,19 @@ class KnowledgeController extends Controller
                 if ($user->can('knowledge.articles.create')) $visibility->orWhere(fn ($own) => $own->where('a.author_id', $user->id)->whereIn('a.status', ['draft', 'pending_review', 'changes_requested', 'approved']));
             })
             ->select('d.*', 'a.title as article_title', 'a.status as article_status', 'a.id as article_id', 's.name as space_name')->orderByDesc('d.created_at')->paginate(30)->withQueryString();
+        $graphSettings = MicrosoftGraphAppSetting::query()->first();
+        $graphConfigured = (bool) (
+            ($graphSettings?->tenant_id ?: config('knowledge.legacy_graph_tenant_id'))
+            && ($graphSettings?->client_id ?: config('knowledge.legacy_graph_client_id'))
+            && ($graphSettings?->client_secret ?: config('knowledge.legacy_graph_client_secret'))
+        );
+
         return view('knowledge.index', [
             'section' => $section, 'documentsList' => $documents,
             'spaces' => $spaces, 'articles' => $articles, 'categories' => DB::table('knowledge_categories')->where('organization_id', $organizationId)->orderBy('name')->get(),
             'canManageSpaces' => $user->can('knowledge.spaces.manage'), 'canCreate' => $user->can('knowledge.articles.create'),
             'canUpload' => $user->can('knowledge.documents.upload'), 'aiEnabled' => config('knowledge.ai_enabled') && (bool) config('knowledge.ai_api_key'),
-            'graphConfigured' => (bool) (config('knowledge.graph_tenant_id') && config('knowledge.graph_client_id') && config('knowledge.graph_client_secret')),
+            'graphConfigured' => $graphConfigured,
             'syncConnections' => $user->can('knowledge.sync.manage') ? DB::table('knowledge_sync_connections')->where('organization_id', $organizationId)->orderBy('name')->get() : collect(),
             'syncLogs' => $user->can('knowledge.sync.manage') ? DB::table('knowledge_sync_logs as l')->join('knowledge_sync_connections as c', 'c.id', '=', 'l.connection_id')->where('c.organization_id', $organizationId)->select('l.*', 'c.name as connection_name')->orderByDesc('l.created_at')->limit(10)->get() : collect(),
             'stats' => ['published' => DB::table('knowledge_articles')->where('organization_id', $organizationId)->where('status', 'published')->whereIn('space_id', $spaceIds)->count(),
@@ -185,6 +195,67 @@ class KnowledgeController extends Controller
             Log::warning('Microsoft 365 knowledge sync failed.', ['connection_id' => $profile->id, 'organization_id' => $organizationId, 'message' => $error->getMessage()]);
             return back()->withErrors(['knowledge_sync' => 'Microsoft 365 sync failed: '.$error->getMessage()]);
         }
+    }
+
+    public function browseMicrosoft(Request $request, int $connection, MicrosoftSharePointBrowser $browser)
+    {
+        [$organizationId, $user] = $this->context($request);
+        abort_unless($user->can('knowledge.sync.manage'), 403);
+        $profile = $this->sharePointConnection($organizationId, $connection);
+        $data = $request->validate(['folder_id' => ['nullable', 'string', 'max:255']]);
+
+        try {
+            $listing = $browser->browse($profile, $data['folder_id'] ?? null);
+        } catch (ConnectionException|\RuntimeException $exception) {
+            Log::warning('SharePoint folder browse failed.', [
+                'connection_id' => $profile->id,
+                'organization_id' => $organizationId,
+                'user_id' => $user->id,
+                'exception' => $exception::class,
+            ]);
+
+            return back()->withErrors(['sharepoint' => 'Unable to browse this SharePoint folder. '.$exception->getMessage()]);
+        }
+
+        return view('knowledge.sharepoint-browser', [
+            'connection' => $profile,
+            'folderId' => $listing['folder_id'],
+            'folderName' => $listing['folder_name'],
+            'parentFolderId' => $listing['parent_folder_id'],
+            'items' => $listing['items'],
+        ]);
+    }
+
+    public function downloadMicrosoft(Request $request, int $connection, MicrosoftSharePointBrowser $browser)
+    {
+        [$organizationId, $user] = $this->context($request);
+        abort_unless($user->can('knowledge.sync.manage'), 403);
+        $profile = $this->sharePointConnection($organizationId, $connection);
+        $data = $request->validate(['item_id' => ['required', 'string', 'max:255']]);
+
+        try {
+            $downloadUrl = $browser->downloadUrl($profile, $data['item_id']);
+        } catch (ConnectionException|\RuntimeException $exception) {
+            Log::warning('SharePoint file download link failed.', [
+                'connection_id' => $profile->id,
+                'organization_id' => $organizationId,
+                'user_id' => $user->id,
+                'exception' => $exception::class,
+            ]);
+
+            return back()->withErrors(['sharepoint' => 'Unable to prepare this SharePoint download. '.$exception->getMessage()]);
+        }
+
+        return redirect()->away($downloadUrl);
+    }
+
+    private function sharePointConnection(int $organizationId, int $connection): object
+    {
+        return DB::table('knowledge_sync_connections')
+            ->where('organization_id', $organizationId)
+            ->where('provider', 'microsoft_graph')
+            ->where('id', $connection)
+            ->first() ?: abort(404);
     }
 
     public function createArticle(Request $request)

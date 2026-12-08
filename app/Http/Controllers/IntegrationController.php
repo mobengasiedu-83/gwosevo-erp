@@ -20,6 +20,7 @@ use App\Models\HubSpotAppSettings;
 use App\Models\HubSpotConnection;
 use App\Models\LinkedInLeadAppSettings;
 use App\Models\LinkedInLeadSettings;
+use App\Models\MicrosoftGraphAppSetting;
 use App\Models\PbxConnection;
 use App\Models\SnapchatLeadSettings;
 use App\Models\User;
@@ -68,7 +69,11 @@ class IntegrationController extends Controller
             403
         );
         $org = (int) $request->user()->active_organization_id;
-        $providers = collect($this->providerStatus($entra, $org))
+        $microsoftGraphAppSettings = MicrosoftGraphAppSetting::query()->first();
+        $legacyGraphConfigured = (bool) (config('knowledge.legacy_graph_tenant_id')
+            && config('knowledge.legacy_graph_client_id')
+            && config('knowledge.legacy_graph_client_secret'));
+        $providers = collect($this->providerStatus($entra, $org, $microsoftGraphAppSettings, $legacyGraphConfigured))
             ->filter(fn ($provider) => $categoryAccess[$provider['category']]['view'])
             ->values();
         $googleAnalyticsAppSettings = GoogleAnalyticsAppSettings::query()->find(1);
@@ -118,6 +123,8 @@ class IntegrationController extends Controller
             'hubSpotAppSettings' => $hubSpotAppSettings,
             'hubSpotConnections' => $hubSpotConnections,
             'calendarAppSettings' => $calendarAppSettings,
+            'microsoftGraphAppSettings' => $microsoftGraphAppSettings,
+            'legacyGraphConfigured' => $legacyGraphConfigured,
             ...$socialConnectorSettings,
             'providers' => $providers,
             'connections' => DB::table('integration_registry as i')->leftJoin('users as u', 'u.id', '=', 'i.owner_id')->where('i.organization_id', $org)->select('i.*', 'u.name as owner_name')->latest('i.updated_at')->get(),
@@ -392,6 +399,37 @@ class IntegrationController extends Controller
         return back()->with('success', ucfirst($provider).' calendar OAuth application settings saved.');
     }
 
+    public function microsoftGraphAppUpdate(Request $request)
+    {
+        $this->authorizeUser($request, 'integrations.manage');
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $data = $request->validate([
+            'tenant_id' => ['required', 'string', 'max:255'],
+            'client_id' => ['required', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:500'],
+        ]);
+        $settings = MicrosoftGraphAppSetting::query()->first();
+        $legacySecret = config('knowledge.legacy_graph_client_secret');
+        if (! $settings && blank($data['client_secret'] ?? null) && blank($legacySecret)) {
+            return back()->withErrors(['client_secret' => 'Enter the Microsoft Graph application client secret.']);
+        }
+
+        $settings ??= new MicrosoftGraphAppSetting;
+        $settings->tenant_id = $data['tenant_id'];
+        $settings->client_id = $data['client_id'];
+        if (filled($data['client_secret'] ?? null)) {
+            $settings->client_secret = $data['client_secret'];
+        } elseif (! $settings->exists) {
+            $settings->client_secret = $legacySecret;
+        }
+        $settings->save();
+        Log::channel('integrations')->notice('Microsoft Graph SharePoint application settings updated.', [
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Microsoft Graph SharePoint application settings saved encrypted.');
+    }
+
     public function hubSpotOAuthStart(Request $request)
     {
         $this->authorizeCategory($request, 'crm_import');
@@ -653,7 +691,12 @@ class IntegrationController extends Controller
         ];
     }
 
-    private function providerStatus(Entra $entra, int $org): array
+    private function providerStatus(
+        Entra $entra,
+        int $org,
+        ?MicrosoftGraphAppSetting $microsoftGraphAppSettings,
+        bool $legacyGraphConfigured
+    ): array
     {
         $pbx = PbxConnection::where('organization_id', $org)->where('driver', 'vitalpbx')->count();
         $facebookSettings = FacebookLeadSettings::query()->find(1);
@@ -677,11 +720,16 @@ class IntegrationController extends Controller
         $microsoftCalendarApp = CalendarSyncAppSetting::query()->where('provider', 'microsoft')->first();
         $googleCalendarConnections = CalendarSyncConnection::query()->where('organization_id', $org)->where('provider', 'google')->count();
         $microsoftCalendarConnections = CalendarSyncConnection::query()->where('organization_id', $org)->where('provider', 'microsoft')->count();
+        $sharePointAppConfigured = filled($microsoftGraphAppSettings?->tenant_id)
+            && filled($microsoftGraphAppSettings?->client_id)
+            && filled($microsoftGraphAppSettings?->client_secret);
+        $sharePointConfigured = $sharePointAppConfigured || $legacyGraphConfigured;
 
         return [
             ['category' => 'platform_api', 'key' => 'vitalpbx', 'name' => 'VitalPBX', 'configured' => (bool) (config('vitalpbx.api_key') && config('vitalpbx.base_url')) || $pbx > 0, 'source' => $pbx ? 'Contact Centre profiles / VITALPBX_API_*' : '.env · VITALPBX_API_*', 'note' => $pbx.' organization PBX profile(s). Health check is a read-only tenants request.'],
             ['category' => 'platform_api', 'key' => 'txtconnect', 'name' => 'TXTConnect', 'configured' => (bool) (config('services.txtconnect.key') && config('services.txtconnect.sender')), 'source' => '.env · TXTCONNECT_*', 'note' => 'SMS sends and provider responses are handled by Module 09. Health probe sends no SMS.'],
-            ['category' => 'platform_api', 'key' => 'microsoft365', 'name' => 'Microsoft 365 / Entra', 'configured' => $entra->ready(), 'source' => '.env · ENTRA_* and KNOWLEDGE_GRAPH_*', 'note' => 'SSO and approved Graph content use their existing Module 02 and 18 adapters.'],
+            ['category' => 'platform_api', 'key' => 'microsoft365', 'name' => 'Microsoft 365 / Entra', 'configured' => $entra->ready(), 'source' => '.env · ENTRA_*', 'note' => 'Microsoft Entra sign-in configuration. SharePoint Graph settings are managed separately below.'],
+            ['category' => 'platform_api', 'key' => 'sharepoint', 'name' => 'SharePoint / Microsoft Graph', 'configured' => $sharePointConfigured, 'source' => $sharePointAppConfigured ? 'Integration & API Management · encrypted app settings' : ($legacyGraphConfigured ? 'Legacy server environment · move settings into Integration & API Management' : 'Integration & API Management'), 'note' => 'App-only, read-only SharePoint access for Knowledge Bank. Grant the app read access only to the intended SharePoint site.'],
             ['category' => 'platform_api', 'key' => 'qdrant', 'name' => 'Qdrant', 'configured' => (bool) (config('knowledge.semantic_enabled') && config('knowledge.qdrant_url')), 'source' => '.env · KNOWLEDGE_QDRANT_*', 'note' => 'Semantic indexing is managed by Module 18. Health check reads collection metadata.'],
             ['category' => 'lead_capture', 'key' => 'facebook_lead_ads', 'name' => 'Facebook Lead Ads', 'configured' => (bool) $facebookConfigured, 'source' => 'Integration & API Management · encrypted app credentials', 'note' => $facebookPages.' Page mapping(s) for this organization. The status check validates a Page credential; it does not fetch leads.'],
             ['category' => 'lead_capture', 'key' => 'google_ads_lead_forms', 'name' => 'Google Ads Lead Forms', 'configured' => $googleAdsCount > 0, 'source' => 'Integration & API Management · organization webhook keys', 'note' => $googleAdsCount.' webhook connection(s). Test payloads are acknowledged without creating leads.'],

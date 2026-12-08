@@ -12,7 +12,7 @@ return [
     'qdrant_url' => env('KNOWLEDGE_QDRANT_URL'),
     'qdrant_api_key' => env('KNOWLEDGE_QDRANT_API_KEY'),
     'qdrant_collection' => env('KNOWLEDGE_QDRANT_COLLECTION', 'erp_knowledge'),
-    'graph_tenant_id' => env('KNOWLEDGE_GRAPH_TENANT_ID'),
-    'graph_client_id' => env('KNOWLEDGE_GRAPH_CLIENT_ID'),
-    'graph_client_secret' => env('KNOWLEDGE_GRAPH_CLIENT_SECRET'),
+    'legacy_graph_tenant_id' => env('KNOWLEDGE_GRAPH_TENANT_ID'),
+    'legacy_graph_client_id' => env('KNOWLEDGE_GRAPH_CLIENT_ID'),
+    'legacy_graph_client_secret' => env('KNOWLEDGE_GRAPH_CLIENT_SECRET'),
 ];

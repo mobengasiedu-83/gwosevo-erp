@@ -26,6 +26,7 @@
 @if($provider['key'] === 'google_analytics' && $canViewAnalytics)<button type="button" class="workspace-action" data-connector-open="google-analytics-dialog">{{ $canManageAnalytics ? 'Configure Google Analytics' : 'View Google Analytics' }}</button>@endif
 @if($provider['key'] === 'hubspot' && $canViewHubSpot)<button type="button" class="workspace-action" data-connector-open="hubspot-dialog">{{ $canManageHubSpot ? 'Configure HubSpot' : 'View HubSpot' }}</button>@endif
 @if(in_array($provider['key'], ['google_calendar', 'microsoft_calendar'], true) && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="calendar-sync-dialog">Calendar sync setup</button>@endif
+@if($provider['key'] === 'sharepoint' && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="sharepoint-app-dialog">Configure SharePoint</button>@endif
 </div>
 </div>
 @endif
@@ -59,6 +60,28 @@
                     @endif
                 </section>
             @endforeach
+        </div>
+    </div>
+</dialog>
+@endif
+
+@if($section === 'connectors' && $canViewPlatformApi)
+<dialog id="sharepoint-app-dialog" class="connector-dialog" data-connector-dialog aria-labelledby="sharepoint-app-dialog-title">
+    <div class="connector-dialog-panel">
+        <header class="connector-dialog-header"><div><span class="connector-dialog-eyebrow">Knowledge Bank · app-only access</span><h2 id="sharepoint-app-dialog-title">SharePoint / Microsoft Graph</h2><p>Configure the shared Graph application used to browse, download, and sync mapped SharePoint folders.</p></div><button type="button" class="connector-dialog-close workspace-action" data-connector-close aria-label="Close SharePoint settings">Close</button></header>
+        <div class="connector-dialog-body">
+            @if($canManageProviderApps)
+            <form method="POST" action="{{ route('integrations.sharepoint.application.update') }}" class="stack-form">@csrf @method('PUT')
+                <label>Microsoft Entra tenant ID<input name="tenant_id" required maxlength="255" value="{{ old('tenant_id', $microsoftGraphAppSettings?->tenant_id ?? config('knowledge.legacy_graph_tenant_id')) }}" autocomplete="off"></label>
+                <label>Application (client) ID<input name="client_id" required maxlength="255" value="{{ old('client_id', $microsoftGraphAppSettings?->client_id ?? config('knowledge.legacy_graph_client_id')) }}" autocomplete="off"></label>
+                <label>Application client secret<input type="password" name="client_secret" maxlength="500" autocomplete="new-password" placeholder="{{ $microsoftGraphAppSettings ? 'Saved — leave empty to keep current' : ($legacyGraphConfigured ? 'Legacy environment secret will be copied when saved' : 'Enter client secret') }}"></label>
+                <p class="muted">The secret is encrypted at rest and never shown again. Grant the Entra app application-only Microsoft Graph read access and explicitly grant it read permission to the intended SharePoint site. This is separate from Microsoft Entra sign-in and Outlook Calendar.</p>
+                @if($legacyGraphConfigured && !$microsoftGraphAppSettings)<p class="notice">Legacy environment credentials are still active. Saving these settings copies them into Integration &amp; API Management; remove the old <code>KNOWLEDGE_GRAPH_*</code> variables after confirming the connection.</p>@elseif($legacyGraphConfigured)<p class="notice">Database credentials take precedence. Remove the old <code>KNOWLEDGE_GRAPH_*</code> environment variables after confirming this configuration.</p>@endif
+                <button class="workspace-action workspace-action--primary">Save SharePoint application</button>
+            </form>
+            @else
+            <p class="muted">A super administrator must configure the shared SharePoint Graph application. Ask them to grant the app read-only access to the intended SharePoint site.</p>
+            @endif
         </div>
     </div>
 </dialog>

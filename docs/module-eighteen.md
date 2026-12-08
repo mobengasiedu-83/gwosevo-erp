@@ -10,7 +10,7 @@ Module 18 adds an organization-scoped knowledge bank for controlled articles and
 - Categories, tags, keyword search, article feedback, and organization-level search analytics.
 - Optional grounded AI answers using only published articles in spaces the requesting user can access. Answers link to their source articles.
 - Optional semantic retrieval through an OpenAI-compatible embeddings endpoint and Qdrant. Qdrant collections are created when first used with the configured vector dimensions.
-- Optional Microsoft 365 SharePoint folder sync using Microsoft Graph application credentials. Imported content is held for local review before publication. Changed items return to review; removed source items are archived after a complete successful sync. A sync reads one folder level, up to 1,000 items.
+- Optional Microsoft 365 SharePoint folder browsing and download using Microsoft Graph application credentials. Users with `knowledge.sync.manage` can browse only configured mapped folders and download files; the browser is read-only. Optional sync imports content into local drafts for review before publication. Changed items return to review; removed source items are archived after a complete successful sync. A sync reads one folder level, up to 1,000 items.
 
 ## Install and grant access
 
@@ -50,7 +50,11 @@ When AI answers are enabled, the question and retrieved permitted source excerpt
 
 ## Optional SharePoint sync
 
-Set `KNOWLEDGE_GRAPH_TENANT_ID`, `KNOWLEDGE_GRAPH_CLIENT_ID`, and `KNOWLEDGE_GRAPH_CLIENT_SECRET`. Register an Entra application with application-only Microsoft Graph read access, grant administrator consent, and restrict it to the required SharePoint site where possible. Then, as a user with `knowledge.sync.manage`, create a mapping on the Knowledge Bank page using the target space, drive ID, and folder item ID. Click **Sync SharePoint files** to run the import.
+In **Integration & API Management → Connectors → SharePoint / Microsoft Graph**, a super administrator enters the Entra tenant ID, application client ID, and client secret. The secret is encrypted in the database and never displayed again. Register an app-only Microsoft Graph application, grant the `Sites.Selected` application permission and admin consent, then explicitly grant the app read access to the intended SharePoint site; consent alone does not grant access.
+
+Then, as a user with `knowledge.sync.manage`, create a mapping on the Knowledge Bank **Sources** page using the target space, drive ID, and folder item ID. Choose **Browse and download** for a read-only view of that mapped folder, or **Sync SharePoint files** to import content.
+
+Existing `KNOWLEDGE_GRAPH_*` environment values are supported temporarily during the move. Saving the SharePoint application settings with the secret field blank copies the legacy secret into encrypted settings; remove the old environment values after confirming the database configuration works.
 
 Sync-created and changed items are drafts in `pending_review`. An authorized reviewer and a different publisher must approve and publish them. Sync activity and failure messages appear in the page log. Deletion reconciliation happens only after the full folder listing completes; folders over 1,000 items fail without applying removals.
 
@@ -59,6 +63,7 @@ Sync-created and changed items are drafts in `pending_review`. An authorized rev
 - Search and assistant retrieval are organization and space scoped. Only published articles are offered as answer sources.
 - Documents are private; the download route checks organization, space membership, and `knowledge.documents.view`.
 - Imported SharePoint content is not published automatically.
-- There is no recursive folder traversal, multi-drive discovery, delegated user consent flow, or OneDrive/Teams chat sync. Configure a SharePoint folder mapping directly.
+- SharePoint browsing uses the configured app-only permission, not each employee's Microsoft identity. Anyone with `knowledge.sync.manage` can see files in the mapped folder, even if their own Microsoft account lacks access; restrict both the app's site/folder grant and this ERP permission.
+- The browser can navigate mapped-folder descendants up to 32 levels and lists at most 1,000 items per folder. Sync itself reads one folder level and does not recursively traverse subfolders. There is no multi-drive discovery, delegated user consent flow, or OneDrive/Teams chat sync.
 - PDF/legacy Word indexing depends on the `pdftotext`/`antiword` binaries being available to the PHP process; the page reports extraction status.
 - This module does not scan uploads for malware or classify content automatically. Establish document retention, review, and access policies before production use.

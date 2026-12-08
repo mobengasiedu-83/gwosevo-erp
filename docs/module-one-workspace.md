@@ -8,7 +8,7 @@ The dashboard shows personal open and overdue task totals, approval decisions wa
 
 ## My Tasks
 
-Create a task for yourself or an active user in the current organization. Tasks have a title, description, priority, due date, status, and encrypted discussion comments. Users can see tasks assigned to them or created by them, update task status/priority/due date, and comment. The assignee receives an in-app notification when another user assigns the task.
+Create a task for yourself or an active user in the current organization. Tasks have a title, description, priority, due date, status, and encrypted discussion comments. Users can see tasks assigned to them or created by them, update task status/priority/due date, and comment. Every assignment, including self-assignment, sends an in-app notification and an email when the assignee has an email address and mail delivery is configured.
 
 ## My Approvals
 
@@ -28,7 +28,7 @@ Disconnecting removes the ERP's credentials and sync mappings but keeps personal
 
 ## Notifications
 
-The bell shows the unread count. The notification page lists personal notices with pagination and unread filtering, and lets the user mark notices read or archive them. New notices are checked in the browser every 30 seconds while the app is open and shown as an in-app toast. Preferences are stored per user and organization. Task assignment and calendar reminder notices support in-app delivery; approval workflow events can also use email and SMS, subject to configured providers, enabled modules, and consent requirements.
+The bell shows the unread count. The notification page lists personal notices with pagination and unread filtering, and lets the user mark notices read or archive them. New notices are checked in the browser every 30 seconds while the app is open and shown as an in-app toast. Preferences are stored per user and organization for configurable notification types. Task assignments always send in-app notices and email when the assignee has an email address and mail delivery is configured; calendar reminders are in-app only. Approval workflow events can also use email and SMS, subject to configured providers, enabled modules, and consent requirements.
 
 ## My Profile
 
