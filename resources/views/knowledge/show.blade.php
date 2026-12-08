@@ -2,14 +2,14 @@
 <div class="page-heading"><div><p class="eyebrow"><a href="{{ route('knowledge.index') }}">Knowledge Bank</a> / {{ $item->space_name }}</p><h1>{{ $item->title }}</h1><p class="muted">Version {{ $item->version }} · {{ str_replace('_', ' ', ucfirst($item->status)) }} · Updated {{ $item->updated_at }}</p></div></div>
 
 <div class="content-grid knowledge-layout">
-    <div>
+    <div class="stack">
         <article class="card knowledge-article"><p class="muted">{{ $item->summary }}</p><div class="knowledge-body">{{ $item->body }}</div>
         @if($tags->isNotEmpty())<p class="knowledge-tags">@foreach($tags as $tag)<span class="status-badge">{{ $tag }}</span>@endforeach</p>@endif
         </article>
         @if($item->status === 'published' && auth()->user()->can('knowledge.feedback'))<section class="card"><h2>Was this useful?</h2><form method="post" action="{{ route('knowledge.articles.feedback', $item->id) }}" class="form-grid">@csrf<label>Rating<select name="rating" required>@foreach([5,4,3,2,1] as $rating)<option value="{{ $rating }}" @selected($feedback?->rating===$rating)>{{ $rating }} — {{ [5=>'Very useful',4=>'Useful',3=>'Somewhat useful',2=>'Not very useful',1=>'Not useful'][$rating] }}</option>@endforeach</select></label><label>Comment<input name="comment" maxlength="2000" value="{{ $feedback?->comment }}"></label><button class="button">Save feedback</button></form></section>@endif
         @if($versions->isNotEmpty())<section class="card"><h2>Revision history</h2><div class="table-wrap"><table><thead><tr><th>Version</th><th>Title</th><th>Changed</th></tr></thead><tbody>@foreach($versions as $version)<tr><td>{{ $version->version }}</td><td>{{ $version->title }}</td><td>{{ $version->updated_at }}</td></tr>@endforeach</tbody></table></div></section>@endif
     </div>
-    <aside>
+    <aside class="stack">
         <section class="card"><h2>Attached documents</h2><ul class="knowledge-document-list">@forelse($documents as $document)<li>@can('knowledge.documents.view')<a href="{{ route('knowledge.documents.download', $document->id) }}">{{ $document->original_name }}</a>@else{{ $document->original_name }}@endcan<small class="muted">{{ number_format($document->size_bytes / 1024) }} KB · {{ ucfirst($document->extraction_status) }}</small>@if($document->extraction_note)<small class="muted">{{ $document->extraction_note }}</small>@endif</li>@empty<li class="muted">No documents attached.</li>@endforelse</ul>
         @if(auth()->user()->can('knowledge.documents.upload') && (auth()->user()->can('knowledge.articles.edit') || (auth()->user()->can('knowledge.articles.create') && (int)$item->author_id===(int)auth()->id())) && in_array($item->status, ['draft', 'changes_requested'], true))<form method="post" enctype="multipart/form-data" action="{{ route('knowledge.articles.documents.store', $item->id) }}" class="stack-form">@csrf<label>Add PDF, Word or text file<input type="file" name="document" accept=".pdf,.doc,.docx,.txt" required></label><button class="button">Upload privately</button></form>@endif</section>
 

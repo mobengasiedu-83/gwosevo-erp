@@ -20,6 +20,7 @@ Menu entries appear only when the related module is enabled and the signed-in us
 - **Training:** organization course catalogue and employee training records are available in one view; edit or record a course against an employee from the employee profile.
 - **Self-Service:** employees with the self-service permission can view their own records, clock in/out, request leave, and submit timesheets. Supervisors and HR retain only their existing permitted scope.
 - **HR Reports:** organization headcount by status, recorded tenure, 12-month separations/turnover snapshot, and contract renewal dates in the next 90 days.
+- **Paged lists:** attendance records, leave requests, timesheets, performance cycles, employee reviews and upcoming contract renewals are paged, so the total count is shown while only one page of rows is listed. Page size follows **Preferences → Page size**.
 
 ## Permissions and data boundaries
 

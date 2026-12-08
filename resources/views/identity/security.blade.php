@@ -51,5 +51,5 @@
 @csrf 
 @method('DELETE')<button class="button secondary">Revoke</button></form></td></tr>
 @endforeach
-</tbody></table></div></section>
+</tbody></table></div><div class="mt-4">{{ $sessions->links() }}</div></section>
 </x-layouts.app>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\CRM;
 
+use App\Domain\Administration\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\AuditEvent;
 use App\Models\Lead;
@@ -16,7 +17,7 @@ class LeadAssignmentRulesController extends Controller
     {
         $this->authorize('manageRules', \App\Models\Lead::class);
         $organizationId = $request->user()->active_organization_id;
-        $rules = LeadAssignmentRule::with('owner')->where('organization_id', $organizationId)->orderBy('priority')->get();
+        $rules = LeadAssignmentRule::with('owner')->where('organization_id', $organizationId)->orderBy('priority')->orderBy('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'rules')->withQueryString();
         $owners = User::where('status', 'active')->whereHas('organizations', fn ($q) => $q->where('organizations.id', $organizationId))->orderBy('name')->get()->filter(fn (User $u) => $u->can('leads.view'));
 
         return view('leads.assignment-rules', ['rules' => $rules, 'owners' => $owners, 'sources' => config('crm.sources')]);

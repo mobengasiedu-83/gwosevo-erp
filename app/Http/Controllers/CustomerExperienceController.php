@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Domain\ContactCentre\VitalPbxCallHistory;
 use App\Http\Controllers\Controller;
 use App\Models\CallEvaluation;
@@ -36,10 +37,14 @@ class CustomerExperienceController extends Controller
         $this->enabled();
         abort_unless($request->user()->can('calls.supervise'), 403);
         $organizationId = $this->organization($request);
-        $extensions = PbxExtension::with(['user', 'connection'])->whereHas('connection', fn ($q) => $q->where('organization_id', $organizationId))->orderBy('queue')->orderBy('extension')->get();
-        $calls = CallRecord::where('organization_id', $organizationId)->with(['agent', 'contact', 'account'])->latest('started_at')->limit(50)->get();
-        $lastActivity = $extensions->pluck('activity_at')->filter()->max();
-        return view('customer-experience.live-monitoring', compact('extensions', 'calls', 'lastActivity'));
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
+        $extensionQuery = PbxExtension::with(['user', 'connection'])->whereHas('connection', fn ($q) => $q->where('organization_id', $organizationId));
+        $extensions = (clone $extensionQuery)->orderBy('queue')->orderBy('extension')->paginate($perPage, ['*'], 'agents')->withQueryString();
+        $availability = (clone $extensionQuery)->selectRaw('availability, count(*) as total')->groupBy('availability')->pluck('total', 'availability');
+        $lastActivityAt = (clone $extensionQuery)->max('activity_at');
+        $lastActivity = $lastActivityAt ? \Illuminate\Support\Carbon::parse($lastActivityAt) : null;
+        $calls = CallRecord::where('organization_id', $organizationId)->with(['agent', 'contact', 'account'])->latest('started_at')->paginate($perPage, ['*'], 'calls')->withQueryString();
+        return view('customer-experience.live-monitoring', compact('extensions', 'calls', 'lastActivity', 'availability'));
     }
 
     public function callRecords(Request $request)

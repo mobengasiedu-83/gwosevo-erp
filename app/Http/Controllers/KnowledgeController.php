@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Domain\Knowledge\DocumentTextExtractor;
 use App\Domain\Knowledge\KnowledgeAssistant;
 use App\Domain\Knowledge\KnowledgeVectorIndex;
@@ -379,8 +380,17 @@ class KnowledgeController extends Controller
     public function analytics(Request $request)
     {
         [$organizationId, $user] = $this->context($request); abort_unless($user->can('knowledge.analytics.view'), 403);
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
         $events = DB::table('knowledge_search_events')->where('organization_id', $organizationId);
-        return view('knowledge.analytics', ['totalSearches' => (clone $events)->where('created_at', '>=', now()->subDays(30))->count(), 'unanswered' => (clone $events)->where('created_at', '>=', now()->subDays(30))->where('result_count', 0)->count(), 'topQueries' => (clone $events)->select('query_hash', 'query_text', DB::raw('count(*) as searches'), DB::raw('max(result_count) as max_results'))->where('created_at', '>=', now()->subDays(30))->groupBy('query_hash', 'query_text')->orderByDesc('searches')->limit(20)->get(), 'feedback' => DB::table('knowledge_feedback as f')->join('knowledge_articles as a', 'a.id', '=', 'f.article_id')->where('f.organization_id', $organizationId)->select('a.title', DB::raw('avg(f.rating) as rating'), DB::raw('count(*) as votes'))->groupBy('a.id', 'a.title')->orderByDesc('votes')->limit(20)->get()]);
+        $topQueries = (clone $events)->select('query_hash', 'query_text', DB::raw('count(*) as searches'), DB::raw('max(result_count) as max_results'))->where('created_at', '>=', now()->subDays(30))->groupBy('query_hash', 'query_text')->orderByDesc('searches')->paginate($perPage, ['*'], 'queries')->withQueryString();
+        $feedback = DB::table('knowledge_feedback as f')->join('knowledge_articles as a', 'a.id', '=', 'f.article_id')->where('f.organization_id', $organizationId)->select('a.title', DB::raw('avg(f.rating) as rating'), DB::raw('count(*) as votes'))->groupBy('a.id', 'a.title')->orderByDesc('votes')->paginate($perPage, ['*'], 'feedback')->withQueryString();
+
+        return view('knowledge.analytics', [
+            'totalSearches' => (clone $events)->where('created_at', '>=', now()->subDays(30))->count(),
+            'unanswered' => (clone $events)->where('created_at', '>=', now()->subDays(30))->where('result_count', 0)->count(),
+            'topQueries' => $topQueries,
+            'feedback' => $feedback,
+        ]);
     }
 
     private function syncTags(int $organizationId, int $articleId, string $raw): void

@@ -6,6 +6,7 @@ use App\Models\HrEmployee;
 use App\Models\Organization;
 use App\Models\User;
 use App\Domain\Administration\AdminAudit;
+use App\Domain\Administration\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -41,15 +42,22 @@ class PerformanceController extends Controller
         $this->enabled();
         abort_unless($request->user()->can('performance.view'), 403);
         $org = $this->organization($request);
-        $cycles = DB::table('hr_performance_cycles')->where('organization_id', $org->id)->orderByDesc('starts_on')->get();
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
+        $cycles = DB::table('hr_performance_cycles')->where('organization_id', $org->id)->orderByDesc('starts_on')->orderByDesc('id')->paginate($perPage, ['*'], 'cycles')->withQueryString();
         $reviewQuery = DB::table('hr_performance_reviews as r')->join('hr_performance_cycles as c', 'c.id', '=', 'r.cycle_id')->join('hr_employees as e', 'e.id', '=', 'r.employee_id')->where('r.organization_id', $org->id);
         if (! $request->user()->isSuperAdmin() && ! $request->user()->can('performance.manage') && ! $request->user()->can('performance.reports.view')) {
             $reviewQuery->where(fn ($q) => $q->where('e.user_id', $request->user()->id)->orWhere('r.manager_user_id', $request->user()->id));
         }
-        $reviews = $reviewQuery->select('r.*', 'c.name as cycle_name', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('r.updated_at')->limit(100)->get();
+        $reviewScope = clone $reviewQuery;
+        $reviews = $reviewQuery->select('r.*', 'c.name as cycle_name', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('r.updated_at')->orderByDesc('r.id')->paginate($perPage, ['*'], 'reviews')->withQueryString();
         $employees = HrEmployee::where('organization_id', $org->id)->where('status', 'active')->with('manager.user')->orderBy('last_name')->get();
         $kpis = DB::table('hr_performance_kpis')->where('organization_id', $org->id)->where('is_active', true)->orderBy('name')->get();
-        $metrics = ['cycles' => $cycles->count(), 'open' => $cycles->where('status', 'open')->count(), 'reviews' => $reviews->count(), 'completed' => $reviews->whereIn('status', ['approved', 'closed'])->count()];
+        $metrics = [
+            'cycles' => $cycles->total(),
+            'open' => (int) DB::table('hr_performance_cycles')->where('organization_id', $org->id)->where('status', 'open')->count(),
+            'reviews' => $reviews->total(),
+            'completed' => (int) $reviewScope->whereIn('r.status', ['approved', 'closed'])->count(),
+        ];
         $feedbackInbox = DB::table('hr_performance_feedback as f')->join('hr_performance_reviews as r', 'r.id', '=', 'f.review_id')->join('hr_employees as e', 'e.id', '=', 'r.employee_id')->join('hr_performance_cycles as c', 'c.id', '=', 'r.cycle_id')->where('f.reviewer_user_id', $request->user()->id)->whereNull('f.submitted_at')->select('f.*', 'e.first_name', 'e.last_name', 'c.name as cycle_name')->get();
         return view('performance.index', compact('org', 'cycles', 'reviews', 'employees', 'kpis', 'metrics', 'feedbackInbox'));
     }

@@ -8,7 +8,7 @@
 @include('organization.tree',['parent'=>0,'visited'=>[]])
 @endif
 </section>
-<section class="panel"><h2>People & assignments <span class="status">{{ $members->count() }}</span></h2><div class="table-scroll"><table class="admin-table"><thead><tr><th>Person</th><th>Department / team</th><th>Branch / position</th><th>Reporting / approval</th><th>Cost allocation</th>
+<section class="panel"><h2>People & assignments <span class="status">{{ $members->total() }}</span></h2><div class="table-scroll"><table class="admin-table"><thead><tr><th>Person</th><th>Department / team</th><th>Branch / position</th><th>Reporting / approval</th><th>Cost allocation</th>
 @if(auth()->user()->hasRole('Administrator'))
 <th>Action</th>
 @endif
@@ -28,7 +28,7 @@
 @empty
 <tr><td colspan="6">No members. Grant organization membership through Users & access.</td></tr>
 @endforelse
-</tbody></table></div>
+</tbody></table></div><div class="mt-4">{{ $members->links() }}</div>
 @if(auth()->user()->hasRole('Administrator'))
 <p><a href="{{ route('identity.users.index') }}">Manage account memberships and access scopes →</a></p>
 @endif

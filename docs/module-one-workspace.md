@@ -12,7 +12,7 @@ Create a task for yourself or an active user in the current organization. Tasks 
 
 ## My Approvals
 
-The page lists pending requests at the signed-in user's current approval stage and recent approval history. Decisions use the existing approval workflow, which records the decision and optional note and advances the request according to its configured stages. Users only see requests submitted by or assigned to them.
+The page lists pending requests at the signed-in user's current approval stage and recent approval history. Decisions use the existing approval workflow, which records the decision and optional note and advances the request according to its configured stages. Users only see requests submitted by or assigned to them. Pending requests and approval history are paged separately and show the full pending count, so a growing approval queue never hides work below a fixed row limit; page size follows **Preferences → Page size**.
 
 ## My Calendar
 

@@ -17,6 +17,7 @@ Menu entries are shown according to module availability and the current user's p
 - **Risks:** record risks and issues with probability, impact, owner, due date and mitigation.
 - **Deliverables:** identify deliverable tasks that need approval. They cannot be marked complete before approval.
 - **Operations Reports:** view project/task counts, overdue tasks, milestone and risk totals, hours logged, task status and open task workload.
+- **Paged lists:** the project register is paged, so the summary counts cover every project while the table lists one page at a time. Page size follows **Preferences → Page size**.
 
 Project details provide the corresponding write and review actions, including member assignment, task collaboration, encrypted attachments, risk entry, time logging, milestone approval and deliverable approval. Organization and project authorization checks apply on detail and action routes.
 

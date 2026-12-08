@@ -8,7 +8,7 @@ The CRM module extends the original lead foundation with:
 - Preview-and-confirm UTF-8 CSV import, row validation, source attribution and duplicate flags.
 - Organization-scoped duplicate candidates matched by normalized phone, case-insensitive email and company name.
 - Fit, engagement and weighted total scoring. Defaults are 60% fit and 40% engagement; weights are configurable with `CRM_FIT_WEIGHT` and `CRM_ENGAGEMENT_WEIGHT`.
-- Source/industry assignment rules and a locked per-organization round-robin cursor for unmatched leads.
+- Source/industry assignment rules and a locked per-organization round-robin cursor for unmatched leads. The rules list is paged, so a long rule set stays readable while priority order is preserved.
 - Activity tasks, due-date reminders, lead-level next-follow-up reminders and supervisor escalation.
 - Lead disqualification, archive/restore, conversion, audit history, scoped reporting and CSV report export.
 

@@ -11,7 +11,7 @@ Installed in the existing application on 17 October 2026 against the supplied Mo
 | Positions | Titles, grades, job descriptions, department and position-to-position reporting relationships |
 | Reporting hierarchy | Per-organization reporting managers, optional approval managers and automatic reporting-manager fallback for approval lines |
 | Cost centres | Hierarchy, department, budget owner, currency, optional budget, cost/revenue/both classification and percentage allocation per membership |
-| Organization chart | Expandable, accessible reporting/approval chart with active people, positions, departments and teams; full assignment roster below |
+| Organization chart | Expandable, accessible reporting/approval chart with active people, positions, departments and teams; paged assignment roster below |
 
 ## Setup workflow
 

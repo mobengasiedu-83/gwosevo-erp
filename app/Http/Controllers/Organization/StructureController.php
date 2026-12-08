@@ -40,9 +40,11 @@ class StructureController extends Controller
     {
         $organization = $this->organization($request);
         $this->access($organization);
-        $members = OrganizationMembership::with(['user', 'department', 'team', 'branch', 'position', 'manager', 'approvalManager', 'allocations.costCentre'])->where('organization_id', $organization->id)->orderBy('id')->get();
+        $members = OrganizationMembership::with(['user', 'department', 'team', 'branch', 'position', 'manager', 'approvalManager', 'allocations.costCentre'])->where('organization_id', $organization->id)->orderBy('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'members')->withQueryString();
         $kind = $request->input('kind') === 'approval' ? 'approval' : 'reporting';
-        $people = $members->filter(fn ($m) => $m->user->status === 'active')->keyBy('user_id');
+        $people = OrganizationMembership::with(['user:id,status', 'department:id,name', 'team:id,name', 'position:id,title'])
+            ->where('organization_id', $organization->id)->orderBy('id')->get()
+            ->filter(fn ($m) => $m->user?->status === 'active')->keyBy('user_id');
         $children = [];
         foreach ($people as $member) {
             $parent = $kind === 'approval' ? ($member->approval_manager_id ?: $member->manager_id) : $member->manager_id;

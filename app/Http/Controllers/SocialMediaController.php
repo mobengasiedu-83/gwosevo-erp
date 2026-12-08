@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Domain\Administration\AdminAudit;
 use App\Domain\CRM\LeadService;
 use App\Models\MarketingCampaign;
@@ -230,8 +231,8 @@ class SocialMediaController extends Controller
     public function assignments(Request $request)
     {
         $org=$this->context($request);
-        $items=DB::table('social_inbox_items')->where('organization_id',$org)->whereIn('status',['new','in_progress','escalated'])->orderByDesc('received_at')->paginate(25)->withQueryString();
-        $posts=DB::table('social_posts')->where('organization_id',$org)->whereIn('status',['draft','pending_approval','approved'])->orderByDesc('created_at')->limit(50)->get();
+        $items=DB::table('social_inbox_items')->where('organization_id',$org)->whereIn('status',['new','in_progress','escalated'])->orderByDesc('received_at')->paginate(25,['*'],'items')->withQueryString();
+        $posts=DB::table('social_posts')->where('organization_id',$org)->whereIn('status',['draft','pending_approval','approved'])->orderByDesc('created_at')->orderByDesc('id')->paginate((int) app(Settings::class)->get('pagination', 15),['*'],'posts')->withQueryString();
         $users=$this->members($org);
         return $this->page($request,'Team Assignments',compact('items','posts','users'));
     }

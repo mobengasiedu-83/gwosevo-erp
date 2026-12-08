@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Identity;
 
 use App\Domain\Identity\IdentityAudit;
+use App\Domain\Administration\Settings;
 use App\Domain\Identity\LoginFlow;
 use App\Domain\Identity\Mfa;
 use App\Domain\Identity\SessionRegistry;
@@ -27,7 +28,7 @@ class SecurityController extends Controller
         return response()->view('identity.security', [
             'secret' => $secret,
             'otpUri' => $secret ? app(Google2FA::class)->getQRCodeUrl(config('app.name'), $request->user()->email, $secret) : null,
-            'sessions' => IdentitySession::where('user_id', $request->user()->id)->whereNull('revoked_at')->where('last_seen_at', '>=', now()->subMinutes(config('session.lifetime')))->latest('last_seen_at')->get(),
+            'sessions' => IdentitySession::where('user_id', $request->user()->id)->whereNull('revoked_at')->where('last_seen_at', '>=', now()->subMinutes(config('session.lifetime')))->latest('last_seen_at')->orderByDesc('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'sessions')->withQueryString(),
             'currentHash' => hash('sha256', $request->session()->getId()),
             'codes' => $request->session()->get('identity.recovery_display') ? Crypt::decrypt($request->session()->get('identity.recovery_display')) : [],
         ])->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');

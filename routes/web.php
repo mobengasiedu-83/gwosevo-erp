@@ -178,6 +178,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/stock/locations', [ProcurementController::class, 'locationStore'])->name('locations.store');
         Route::post('/stock/movements', [ProcurementController::class, 'movementStore'])->name('movements.store');
         Route::post('/assets', [ProcurementController::class, 'assetStore'])->name('assets.store');
+        Route::post('/asset-categories', [ProcurementController::class, 'assetCategoryStore'])->name('asset-categories.store');
+        Route::post('/assignments', [ProcurementController::class, 'assignmentStore'])->name('assignments.store');
+        Route::get('/custody', [ProcurementController::class, 'custodyIndex'])->name('custody.index');
+        Route::post('/custody/{asset}/accept', [ProcurementController::class, 'custodyAccept'])->whereNumber('asset')->name('custody.accept');
         Route::put('/assets/{asset}', [ProcurementController::class, 'assetUpdate'])->whereNumber('asset')->name('assets.update');
         Route::post('/assets/{asset}/maintenance', [ProcurementController::class, 'maintenanceStore'])->whereNumber('asset')->name('maintenance.store');
         Route::put('/maintenance/{maintenance}/complete', [ProcurementController::class, 'maintenanceComplete'])->whereNumber('maintenance')->name('maintenance.complete');

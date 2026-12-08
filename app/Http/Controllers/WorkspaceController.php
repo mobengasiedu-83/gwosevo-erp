@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Administration\Settings;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\CalendarSyncConnection;
@@ -140,11 +141,12 @@ class WorkspaceController extends Controller
     {
         $organization = $this->organization($request);
         $userId = $request->user()->id;
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
         $pendingSteps = DB::table('automation_approval_steps as s')->join('automation_approval_requests as r', 'r.id', '=', 's.request_id')
             ->leftJoin('users as requester', 'requester.id', '=', 'r.requested_by')
             ->where('r.organization_id', $organization->id)->where('s.approver_id', $userId)
             ->whereColumn('s.stage', 'r.current_stage')->where('s.status', 'pending')->where('r.status', 'pending')
-            ->orderByRaw('r.due_at IS NULL')->orderBy('r.due_at')->select('s.id as step_id', 's.stage', 'r.id as request_id', 'r.title', 'r.details', 'r.due_at', 'r.created_at', 'requester.name as requester_name')->get();
+            ->orderByRaw('r.due_at IS NULL')->orderBy('r.due_at')->orderBy('s.id')->select('s.id as step_id', 's.stage', 'r.id as request_id', 'r.title', 'r.details', 'r.due_at', 'r.created_at', 'requester.name as requester_name')->paginate($perPage, ['*'], 'pending')->withQueryString();
         $history = DB::table('automation_approval_requests as r')->join('automation_approval_steps as s', 's.request_id', '=', 'r.id')
             ->leftJoin('users as requester', 'requester.id', '=', 'r.requested_by')
             ->where('r.organization_id', $organization->id)->where(function ($query) use ($userId) {
@@ -152,7 +154,7 @@ class WorkspaceController extends Controller
             })->where(function ($query) use ($userId) {
                 $query->whereIn('r.status', ['approved', 'rejected'])->orWhere(fn ($pending) => $pending->where('s.approver_id', $userId)->where('s.status', '!=', 'pending'));
             })->select('r.id', 'r.title', 'r.status', 'r.completed_at', 'r.created_at', 'requester.name as requester_name', 's.status as step_status', 's.decision_note')
-            ->orderByDesc('r.completed_at')->limit(50)->get();
+            ->orderByDesc('r.completed_at')->orderByDesc('r.id')->paginate($perPage, ['*'], 'history')->withQueryString();
 
         return view('workspace.approvals', compact('pendingSteps', 'history'));
     }

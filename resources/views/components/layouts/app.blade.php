@@ -26,6 +26,7 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 <link rel="stylesheet" href="{{ asset('css/brand-fonts.css') }}"><link rel="stylesheet" href="{{ asset('css/administration.css') }}?v={{ filemtime(public_path('css/administration.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/workspace-components.css') }}?v={{ filemtime(public_path('css/workspace-components.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/form-system.css') }}?v={{ filemtime(public_path('css/form-system.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ filemtime(public_path('css/design-system.css')) }}">
 <style>:root{--erp-brand:{{ $erpSettings->get('brand_color') }}}</style>
 @livewireStyles
 </head>

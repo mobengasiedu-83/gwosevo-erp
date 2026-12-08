@@ -25,6 +25,7 @@ The confirmed menu sequence from the consolidated navigation specification is:
 - **SMS:** consent-gated and queued SMS through the configured TXTConnect gateway, with status, templates and delivery diagnostics logged to `storage/logs/sms.log`.
 - **Feedback:** customer satisfaction scores and comments submitted from a private ticket portal after resolution, with an aggregate rating and low-score follow-up count.
 - **CX Reports:** active-organization call, ticket, SLA, QA, satisfaction and SMS totals, limited to the viewer's module permissions.
+- **Paged lists:** the agent activity table and recent call list on Live Monitoring are paged, and the availability counters cover every mapped extension rather than the visible page. Page size follows **Preferences → Page size**.
 
 ## Access and integrations
 

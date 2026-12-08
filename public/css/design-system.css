@@ -1,0 +1,1424 @@
+/* =============================================================================
+   GWO SEVO ERP — shared design system layer
+   -----------------------------------------------------------------------------
+   Load order (last wins):
+     brand-fonts.css → administration.css → workspace-components.css
+     → form-system.css → design-system.css
+
+   The feature stylesheets grew their own copies of headings, cards, buttons and
+   metric tiles, so the same element could be 9px on one page and 12px on the
+   next. This file is the single source of truth for:
+
+     1. design tokens (colour, type scale, spacing, radii, elevation)
+     2. the type scale and vertical rhythm of page/section headings
+     3. card, metric and grid alignment
+     4. buttons and action groups
+     5. status chips, badges and inline labels
+     6. alerts and inline messages
+     7. tables and repeatable form rows
+     8. empty states, prose and small text utilities
+     9. feature-view styles that used to live in per-view <style> blocks
+
+   Rules are prefixed with `.workspace-content` (or `.auth-main` for the sign-in
+   shell) so they settle the conflicts between the earlier files without
+   rewriting them.
+   ========================================================================== */
+
+/* --- 1. Design tokens ----------------------------------------------------- */
+:root {
+  /* Brand and surfaces */
+  --ui-brand: var(--erp-brand, #449e37);
+  --ui-brand-dark: #2f6b27;
+  --ui-brand-soft: #f0f8ed;
+  --ui-brand-line: #d7e7cf;
+  --ui-ink: var(--gwo-ink, #231f20);
+  --ui-ink-soft: #4f4657;
+  --ui-muted: #736b78;
+  --ui-muted-light: #8d8494;
+  --ui-surface: #ffffff;
+  --ui-surface-tint: #f8faf6;
+  --ui-line: #e6e4ea;
+  --ui-line-soft: #efedf1;
+
+  /* Semantic states */
+  --ui-success: #3f7133;
+  --ui-success-soft: #f1f9ec;
+  --ui-success-line: #d9ebd0;
+  --ui-warn: #8a6d1f;
+  --ui-warn-soft: #fffbe8;
+  --ui-warn-line: #f1e6b6;
+  --ui-danger: #b4273a;
+  --ui-danger-soft: #fff3f3;
+  --ui-danger-line: #f2d9db;
+
+  /* Type scale — 11 meta · 12 small · 13 controls · 14 body · 17 titles · 28 */
+  --ui-font: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ui-font-heading: Poppins, Inter, system-ui, sans-serif;
+  --ui-fs-meta: 11px;
+  --ui-fs-small: 12px;
+  --ui-fs-control: 13px;
+  --ui-fs-body: 14px;
+  --ui-fs-card-title: 17px;
+  --ui-fs-page-title: 28px;
+
+  /* Spacing rhythm (4px base) */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-7: 32px;
+
+  /* Radii, elevation, motion */
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 13px;
+  --ui-radius-pill: 999px;
+  --ui-shadow-xs: 0 1px 2px rgba(32, 25, 40, .05);
+  --ui-shadow-sm: 0 2px 6px rgba(32, 25, 40, .05);
+  --ui-shadow-md: 0 12px 28px rgba(24, 34, 20, .09);
+  --ui-ring: 0 0 0 3px rgba(68, 158, 55, .22);
+  --ui-transition: border-color .16s ease, background-color .16s ease,
+    box-shadow .16s ease, color .16s ease, transform .16s ease;
+  --ui-control-height: 44px;
+}
+
+/* --- 2. Type scale ------------------------------------------------------- */
+.workspace-content :is(h1, h2, h3, h4),
+.auth-main :is(h1, h2, h3, h4) {
+  font-family: var(--ui-font-heading);
+  letter-spacing: -.01em;
+}
+
+/* No interface text smaller than 11px. The feature stylesheets drifted down to
+   7–10px for labels, captions and table headers; this single rule pulls every
+   one of them back to the meta size. */
+.workspace-content :is(
+    .eyebrow, .status, .status-badge, .badge,
+    .metric-top, .metric-caption, .date-chip,
+    .hero-kicker, .pipeline-label, .pipeline-label strong, .pipeline-note,
+    .quick-search kbd, .lead-avatar,
+    .account-summary strong, .account-summary small,
+    .lead-person strong, .lead-person small,
+    .module-summary strong, .module-summary small,
+    .quick-action strong, .quick-action small,
+    .timeline-item time, .timeline-item strong, .timeline-item small,
+    .connector-state, .connector-card-description, .connector-dialog-eyebrow,
+    .permission-options label, .audit-json, dl dt,
+    .command-footer, .command-results small,
+    .empty-state p
+  ),
+.admin-tabs a,
+.admin-heading > p,
+.nav-group-label,
+.workspace-sidebar .nav-group-label,
+.workspace-chip strong,
+.workspace-chip small,
+.workspace-footer,
+.sidebar-note p,
+.grid-form label > .help,
+.auth-content :is(
+    .auth-eyebrow, .auth-form-eyebrow, .auth-topline, .auth-security-note,
+    .auth-visual-footer, .auth-divider, .auth-options, .auth-footer, .help,
+    .notice
+  ) {
+  font-size: var(--ui-fs-meta);
+}
+
+.workspace-content :is(.eyebrow, .overview-heading .eyebrow) {
+  display: block;
+  margin: 0 0 var(--ui-space-1);
+  color: #6f8a63;
+  font-size: var(--ui-fs-meta);
+  font-weight: 600;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* Secondary copy shares one colour so paragraphs, captions and help text read
+   as the same tone of voice. */
+.workspace-content .muted,
+.auth-main .muted,
+.muted {
+  color: var(--ui-muted);
+}
+
+.workspace-content :is(p, li, dd) > .muted,
+.workspace-content p.muted,
+.workspace-content .help {
+  font-size: var(--ui-fs-small);
+  line-height: 1.7;
+}
+
+.workspace-content small {
+  font-size: var(--ui-fs-meta);
+  line-height: 1.6;
+}
+
+.workspace-content .tabular-nums,
+.admin-table td.numeric,
+.admin-table td:has(> .amount) {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-danger,
+.workspace-content .text-danger {
+  color: var(--ui-danger);
+  font-weight: 600;
+}
+
+
+/* --- 3. Page headers and section headings -------------------------------- */
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-3) var(--ui-space-5);
+  margin: 0 0 var(--ui-space-6);
+}
+
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) > div:first-child {
+  min-width: 0;
+}
+
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) h1 {
+  margin: var(--ui-space-1) 0 var(--ui-space-2);
+  color: var(--ui-ink);
+  font-size: clamp(22px, 2.2vw, var(--ui-fs-page-title));
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.28;
+}
+
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) > p,
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) > div > p:not(.eyebrow) {
+  max-width: 74ch;
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+  line-height: 1.7;
+}
+
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) > p:first-child:not(.muted) {
+  max-width: none;
+  margin: 0;
+  color: var(--ui-brand-dark);
+  font-size: var(--ui-fs-meta);
+  font-weight: 700;
+  letter-spacing: .13em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.workspace-content :is(.page-heading, .overview-heading, .admin-heading) > :is(.button, .workspace-action, .reports-actions, .date-chip) {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
+/* Card and section headings keep a single title size and a shared gap. */
+.workspace-content :is(.card-heading, .section-heading) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-2) var(--ui-space-4);
+  margin: 0 0 var(--ui-space-4);
+}
+
+.workspace-content :is(.card-heading, .section-heading) > :is(h2, h3) {
+  margin: 0;
+  font-size: var(--ui-fs-card-title);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.workspace-content :is(.card-heading, .section-heading) p {
+  margin: var(--ui-space-1) 0 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+  line-height: 1.6;
+}
+
+.workspace-content :is(.card-heading, .section-heading) > :is(.button, .workspace-action, .text-link, .status, .status-badge) {
+  flex: 0 0 auto;
+}
+
+.workspace-content .card > h2,
+.workspace-content .panel > h2 {
+  margin: 0 0 var(--ui-space-3);
+  font-size: var(--ui-fs-card-title);
+  line-height: 1.4;
+}
+
+.workspace-content .card > h2 + p,
+.workspace-content .panel > h2 + p,
+.workspace-content .card > h2 + .muted,
+.workspace-content .panel > h2 + .help {
+  margin-top: calc(var(--ui-space-1) * -1);
+  margin-bottom: var(--ui-space-4);
+}
+
+.workspace-content .card > h3,
+.workspace-content .panel > h3 {
+  margin: var(--ui-space-5) 0 var(--ui-space-3);
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-control);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.workspace-content .card > h3:first-child,
+.workspace-content .panel > h3:first-child {
+  margin-top: 0;
+}
+
+/* --- 4. Cards, metric tiles and grids ------------------------------------ */
+.workspace-content .card,
+.workspace-content .panel {
+  border-color: var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+}
+
+.workspace-content :is(.metrics-grid, .stats-grid, .content-grid, .overview-module-grid, .connector-grid, .integration-provider-grid, .workspace-personal-grid) {
+  align-items: stretch;
+}
+
+.workspace-content .metric-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ui-space-5);
+  border-color: var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+}
+
+.workspace-content .metric-card .metric-top {
+  gap: var(--ui-space-2);
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+}
+
+.workspace-content .metric-card .metric-value {
+  margin: var(--ui-space-3) 0 var(--ui-space-2);
+  color: var(--ui-ink);
+  font-family: var(--ui-font-heading);
+  font-size: clamp(22px, 1.9vw, 26px);
+  font-weight: 500;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.workspace-content .metric-card .metric-caption {
+  margin: auto 0 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+  line-height: 1.5;
+}
+
+.workspace-content .metric-card .metric-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ui-radius-md);
+}
+
+.workspace-content .stats-grid .card > strong {
+  margin-top: var(--ui-space-1);
+  font-size: clamp(20px, 1.7vw, 26px);
+  letter-spacing: -.02em;
+}
+
+.workspace-content .stats-grid .card > span {
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+}
+
+.workspace-content .content-grid > *,
+.workspace-content :is(.metrics-grid, .stats-grid, .overview-module-grid) > * {
+  min-width: 0;
+}
+
+/* --- 5. Buttons and action groups --------------------------------------- */
+.workspace-content .button {
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-space-4);
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-fs-small);
+  font-weight: 600;
+  letter-spacing: .01em;
+  line-height: 1.25;
+  transition: var(--ui-transition);
+}
+
+.workspace-content .button:hover {
+  transform: none;
+  filter: brightness(.95);
+  box-shadow: 0 4px 12px rgba(68, 158, 55, .16);
+}
+
+.workspace-content .button:active {
+  transform: translateY(1px);
+}
+
+/* Primary and secondary are explicit now; before, every `.button` was green and
+   `.button-secondary` had no definition at all, so the hierarchy was lost. */
+.workspace-content :is(.button-primary, .button.button-primary) {
+  border: 1px solid var(--ui-brand);
+  background: var(--ui-brand);
+  color: #fff;
+}
+
+.workspace-content :is(.button-primary, .button.button-primary):hover {
+  border-color: var(--ui-brand-dark);
+  background: var(--ui-brand-dark);
+  color: #fff;
+}
+
+.workspace-content :is(.button-secondary, .button.button-secondary, .button.secondary) {
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  box-shadow: var(--ui-shadow-xs);
+}
+
+.workspace-content :is(.button-secondary, .button.button-secondary, .button.secondary):hover {
+  border-color: var(--ui-brand-line);
+  background: var(--ui-surface-tint);
+  color: var(--ui-brand-dark);
+  box-shadow: var(--ui-shadow-xs);
+}
+
+.workspace-content .button.button-small,
+.workspace-content .button-small {
+  min-height: 34px;
+  padding: 0 var(--ui-space-3);
+  font-size: var(--ui-fs-meta);
+  border-radius: 7px;
+}
+
+.workspace-content .button[disabled],
+.workspace-content .button[aria-disabled="true"] {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.workspace-content .button > .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.workspace-content :is(.row-actions, .inline-actions, .form-actions) {
+  gap: var(--ui-space-2);
+  align-items: center;
+}
+
+.workspace-content .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #557c44;
+  font-size: var(--ui-fs-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.workspace-content .text-link:hover {
+  color: var(--ui-brand-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.workspace-content .text-link > .ui-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* --- 6. Status chips, badges and inline labels -------------------------- */
+.workspace-content :is(.status, .status-badge, .badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-pill);
+  background: #f4f2f6;
+  color: #6b6273;
+  font-size: var(--ui-fs-meta);
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Standalone chips in a flow of text need breathing room. */
+.workspace-content .badge + .badge,
+.workspace-content :is(.status, .status-badge) + .badge {
+  margin-left: var(--ui-space-1);
+}
+
+.workspace-content :is(.status, .status-badge, .badge).good,
+.workspace-content :is(.status, .status-badge, .badge)[data-state="good"] {
+  border-color: var(--ui-success-line);
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+}
+
+.workspace-content :is(.status, .status-badge, .badge).warn,
+.workspace-content :is(.status, .status-badge, .badge)[data-state="warn"] {
+  border-color: var(--ui-warn-line);
+  background: var(--ui-warn-soft);
+  color: var(--ui-warn);
+}
+
+.workspace-content :is(.status, .status-badge, .badge).danger,
+.workspace-content :is(.status, .status-badge, .badge)[data-state="danger"] {
+  border-color: var(--ui-danger-line);
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+}
+
+.workspace-content :is(.status, .status-badge, .badge).neutral {
+  border-color: var(--ui-line);
+  background: #f6f5f7;
+  color: var(--ui-muted);
+}
+
+/* --- 7. Alerts and inline messages -------------------------------------- */
+.workspace-content :is(.alert, .notice),
+.auth-content :is(.alert, .notice) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  margin: 0 0 var(--ui-space-5);
+  padding: 13px 16px;
+  border: 1px solid var(--ui-warn-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-warn-soft);
+  color: var(--ui-warn);
+  font-size: var(--ui-fs-small);
+  line-height: 1.7;
+}
+
+/* Error summaries stack their heading and list instead of placing them in one
+   row, which is what a plain flex row did to `<strong>` + `<ul>`. */
+.workspace-content :is(.alert, .notice) > strong,
+.auth-content :is(.alert, .notice) > strong {
+  flex: 0 0 100%;
+  font-size: var(--ui-fs-control);
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.workspace-content :is(.alert, .notice) > .ui-icon,
+.auth-content :is(.alert, .notice) > .ui-icon {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+}
+
+.workspace-content :is(.alert, .notice) :is(ul, ol),
+.auth-content :is(.alert, .notice) :is(ul, ol) {
+  flex: 1 1 100%;
+  margin: var(--ui-space-1) 0 0;
+  padding-left: var(--ui-space-5);
+  list-style: disc;
+}
+
+.workspace-content :is(.alert, .notice) li + li {
+  margin-top: var(--ui-space-1);
+}
+
+.workspace-content :is(.alert, .notice) a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.workspace-content :is(.alert-success, .notice.success),
+.auth-content :is(.alert-success, .notice.success) {
+  border-color: var(--ui-success-line);
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+}
+
+.workspace-content :is(.alert-danger, .notice.error),
+.auth-content :is(.alert-danger, .notice.error) {
+  border-color: var(--ui-danger-line);
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+}
+
+.workspace-content .alert-info,
+.workspace-content :is(.alert, .notice).info {
+  border-color: #d7e3f1;
+  background: #f2f7fc;
+  color: #2f5c88;
+}
+
+
+/* --- 8. Tables ---------------------------------------------------------- */
+.workspace-content :is(.admin-table, .table-wrap table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: var(--ui-fs-small);
+  line-height: 1.6;
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) th {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: #f5f6f8;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-meta);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) td {
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  color: var(--ui-ink-soft);
+  white-space: normal;
+  vertical-align: middle;
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) :is(th, td):first-child {
+  padding-left: var(--ui-space-4);
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) :is(th, td):last-child {
+  padding-right: var(--ui-space-4);
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) tbody tr:hover {
+  background: var(--ui-surface-tint);
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) td a {
+  color: #537e49;
+  font-weight: 600;
+}
+
+.workspace-content :is(.admin-table, .table-wrap table) td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-muted-light);
+  font-size: var(--ui-fs-meta);
+  line-height: 1.5;
+}
+
+.workspace-content .table-wrap {
+  border-color: var(--ui-line);
+  border-radius: var(--ui-radius-md);
+}
+
+/* --- 9. Repeatable form rows and module layout -------------------------- */
+.workspace-content :is(.invoice-line, .order-line, .price-item) {
+  gap: var(--ui-space-3) var(--ui-space-4);
+  margin: 0 0 var(--ui-space-3);
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-line);
+  border-left: 3px solid var(--ui-brand-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-tint);
+}
+
+.workspace-content :is(.invoice-line, .order-line, .price-item) > * {
+  min-width: 0;
+}
+
+.workspace-content :is(.invoice-line, .order-line, .price-item) label {
+  font-size: var(--ui-fs-meta);
+}
+
+.workspace-content .goal-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--ui-space-3) var(--ui-space-4);
+  margin: 0 0 var(--ui-space-3);
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-tint);
+}
+
+.workspace-content .goal-field legend {
+  padding: 0 6px;
+  color: var(--ui-brand-dark);
+  font-size: var(--ui-fs-meta);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.workspace-content .review-feedback {
+  display: grid;
+  gap: var(--ui-space-1);
+  margin-top: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-tint);
+}
+
+.workspace-content .review-feedback strong {
+  color: var(--ui-ink);
+  font-size: var(--ui-fs-small);
+}
+
+.workspace-content .review-feedback p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+}
+
+.workspace-content .knowledge-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--ui-space-5);
+}
+
+.workspace-content .overview-module-panel .section-heading {
+  margin-bottom: var(--ui-space-3);
+}
+
+/* Generic vertical stack for wrappers that used to be bare <div>s. Children
+   drop their own bottom margin so the grid gap alone controls the rhythm. */
+.workspace-content .stack {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--ui-space-5);
+}
+
+.workspace-content .stack > * {
+  margin-bottom: 0;
+}
+
+/* --- 10. Empty states, prose and utilities ------------------------------ */
+.workspace-content .empty-state {
+  color: var(--ui-muted);
+}
+
+.workspace-content .empty-state h3 {
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-fs-control);
+  font-weight: 600;
+}
+
+.workspace-content .empty-state p {
+  max-width: 46ch;
+  margin: var(--ui-space-2) auto var(--ui-space-4);
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+  line-height: 1.7;
+}
+
+/* `@tailwindcss/typography` is not installed, so the career page previously
+   rendered `<div class="prose">` with no styling at all. */
+.prose,
+.workspace-content .prose {
+  max-width: 72ch;
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-fs-body);
+  line-height: 1.75;
+}
+
+.prose :is(h1, h2, h3, h4),
+.workspace-content .prose :is(h1, h2, h3, h4) {
+  margin: var(--ui-space-6) 0 var(--ui-space-2);
+  color: var(--ui-ink);
+  line-height: 1.35;
+}
+
+.prose h1,
+.workspace-content .prose h1 {
+  font-size: var(--ui-fs-page-title);
+}
+
+.prose h2,
+.workspace-content .prose h2 {
+  font-size: var(--ui-fs-card-title);
+}
+
+.prose h3,
+.workspace-content .prose h3 {
+  font-size: var(--ui-fs-control);
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.workspace-content .prose :is(p, ul, ol) {
+  margin: 0 0 var(--ui-space-3);
+}
+
+.prose :is(ul, ol),
+.workspace-content .prose :is(ul, ol) {
+  padding-left: var(--ui-space-5);
+}
+
+.prose li,
+.workspace-content .prose li {
+  margin: var(--ui-space-1) 0;
+}
+
+.prose a,
+.workspace-content .prose a {
+  color: #397d32;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+/* --- 11. Form alignment ------------------------------------------------- */
+/* Mirrors the form-system selector so the control size matches the label,
+   table and button scale above. */
+.workspace-content form :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]):not([type="color"]):not([type="range"]) {
+  font-size: var(--ui-fs-control);
+}
+
+/* Buttons that sit next to a control are bottom-aligned, so they must be the
+   same height as that control (they were 42px against 44px fields). */
+.workspace-content :is(.form-grid, .grid-form, .stack-form, .form-row, .toolbar, .inline-actions) > :is(button, .button, .workspace-action),
+.workspace-content :is(.form-grid, .grid-form, .stack-form, .form-row, .toolbar, .inline-actions) > form > :is(button, .button, .workspace-action) {
+  min-height: var(--ui-control-height);
+}
+
+.workspace-content form :is(input, select, textarea):focus-visible,
+.auth-main form :is(input, select, textarea):focus-visible {
+  border-color: var(--ui-brand);
+  outline: 3px solid rgba(68, 158, 55, .2);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.workspace-content form :is(.form-grid, .grid-form) {
+  align-items: start;
+}
+
+/* --- 12. Project workspace (moved out of projects/show.blade.php) ------- */
+.workspace-content .project-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 var(--ui-space-5);
+  padding: 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+
+.workspace-content .project-view-switch a {
+  padding: 9px 14px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-control);
+  font-weight: 600;
+  text-decoration: none;
+  transition: var(--ui-transition);
+}
+
+.workspace-content .project-view-switch a:hover {
+  background: var(--ui-surface-tint);
+  color: var(--ui-brand-dark);
+}
+
+.workspace-content .project-view-switch a[aria-current="page"] {
+  background: var(--ui-brand-soft);
+  color: var(--ui-brand-dark);
+}
+
+.workspace-content .gantt-scroll {
+  overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+
+.workspace-content .gantt-chart {
+  min-width: 880px;
+}
+
+.workspace-content :is(.gantt-header, .gantt-row) {
+  display: grid;
+  grid-template-columns: 250px minmax(600px, 1fr);
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+
+.workspace-content .gantt-header {
+  background: #f5f7f5;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-small);
+  font-weight: 700;
+}
+
+.workspace-content .gantt-label {
+  padding: 11px 14px;
+  border-right: 1px solid var(--ui-line-soft);
+}
+
+.workspace-content .gantt-months {
+  display: flex;
+  min-width: 600px;
+}
+
+.workspace-content .gantt-month {
+  overflow: hidden;
+  padding: 11px 8px;
+  border-right: 1px solid #e5e8e3;
+  white-space: nowrap;
+}
+
+.workspace-content .gantt-row:last-child {
+  border-bottom: 0;
+}
+
+.workspace-content .gantt-task-label {
+  min-width: 0;
+  padding: 10px 14px;
+  border-right: 1px solid var(--ui-line-soft);
+}
+
+.workspace-content .gantt-task-label a {
+  color: #326b35;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.workspace-content .gantt-task-label a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.workspace-content .gantt-task-label small {
+  display: block;
+  color: var(--ui-muted-light);
+  font-size: var(--ui-fs-meta);
+  line-height: 1.4;
+}
+
+.workspace-content .gantt-track {
+  position: relative;
+  min-height: 48px;
+  background-image: linear-gradient(to right, #ecefe9 1px, transparent 1px);
+  background-size: calc(100% / var(--month-count)) 100%;
+}
+
+.workspace-content .gantt-bar {
+  position: absolute;
+  top: 15px;
+  height: 18px;
+  min-width: 8px;
+  border-radius: var(--ui-radius-pill);
+  background: #82ad70;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .13);
+}
+
+.workspace-content .gantt-bar--in-progress {
+  background: #6b9ec8;
+}
+
+.workspace-content .gantt-bar--blocked {
+  background: #d28a70;
+}
+
+.workspace-content .gantt-bar--done {
+  background: #8d9b8a;
+}
+
+.workspace-content .gantt-bar--pending-approval {
+  background: #b095c2;
+}
+
+.workspace-content .gantt-unplanned {
+  position: absolute;
+  top: 15px;
+  left: 10px;
+  color: var(--ui-muted-light);
+  font-size: var(--ui-fs-meta);
+  font-style: italic;
+}
+
+.workspace-content .gantt-milestone {
+  position: absolute;
+  top: 17px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  background: #d39e3b;
+  box-shadow: 0 0 0 1px #d39e3b;
+  transform: rotate(45deg);
+}
+
+
+/* --- 13. User manual (moved out of user-manual/index.blade.php) --------- */
+.manual-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: var(--ui-space-6);
+  padding: 34px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #253d29, #335c34 60%, #577848);
+  color: #fff;
+  box-shadow: 0 16px 42px rgba(32, 53, 34, .13);
+}
+
+.manual-hero::after {
+  content: "";
+  position: absolute;
+  top: -115px;
+  right: -55px;
+  width: 270px;
+  height: 270px;
+  border: 1px solid rgba(255, 255, 255, .19);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgba(255, 255, 255, .05),
+    0 0 0 58px rgba(255, 255, 255, .03);
+}
+
+.manual-hero h1 {
+  margin: var(--ui-space-2) 0;
+  color: #fff;
+  font-size: clamp(28px, 4vw, 42px);
+  line-height: 1.2;
+}
+
+.manual-hero p {
+  max-width: 760px;
+  margin: 0;
+  color: #e1ebdf;
+  font-size: var(--ui-fs-body);
+  line-height: 1.7;
+}
+
+.manual-eyebrow {
+  color: #c1e2a8;
+  font-size: var(--ui-fs-meta);
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.manual-hero .manual-source {
+  margin-top: var(--ui-space-4);
+  color: #d5e1d2;
+  font-size: var(--ui-fs-meta);
+}
+
+.manual-module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: var(--ui-space-3);
+  margin: var(--ui-space-5) 0 var(--ui-space-6);
+}
+
+.manual-module-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+  min-height: 92px;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  text-decoration: none;
+  box-shadow: var(--ui-shadow-xs);
+  transition: var(--ui-transition);
+}
+
+.manual-module-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ui-brand-line);
+  box-shadow: var(--ui-shadow-md);
+}
+
+.manual-module-number {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-brand-soft);
+  color: #387333;
+  font-weight: 800;
+}
+
+.manual-module-card strong {
+  display: block;
+  font-size: var(--ui-fs-control);
+  line-height: 1.35;
+}
+
+.manual-module-card small {
+  display: block;
+  margin-top: 5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-meta);
+}
+
+.manual-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ui-space-5);
+}
+
+.manual-toc {
+  position: sticky;
+  top: var(--ui-space-5);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: 17px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+}
+
+.manual-toc h2 {
+  margin: 0 0 var(--ui-space-2);
+  font-size: var(--ui-fs-control);
+}
+
+.manual-toc a {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--ui-muted);
+  font-size: var(--ui-fs-meta);
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.manual-toc a:hover {
+  background: var(--ui-brand-soft);
+  color: var(--ui-brand-dark);
+}
+
+.manual-toc a[data-level="3"] {
+  padding-left: var(--ui-space-5);
+  font-size: var(--ui-fs-meta);
+}
+
+.manual-doc-list {
+  margin-top: var(--ui-space-4);
+  padding-top: 13px;
+  border-top: 1px solid var(--ui-line-soft);
+}
+
+.manual-doc-list summary {
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-fs-meta);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.manual-doc-list a {
+  overflow-wrap: anywhere;
+}
+
+
+.manual-prose {
+  min-width: 0;
+  padding: clamp(20px, 4vw, 42px);
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-fs-body);
+  line-height: 1.75;
+  box-shadow: var(--ui-shadow-xs);
+}
+
+.manual-prose h1 {
+  margin: 0 0 var(--ui-space-4);
+  color: var(--ui-ink);
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.manual-prose h2 {
+  margin: 42px 0 13px;
+  padding-top: var(--ui-space-4);
+  border-top: 1px solid var(--ui-line-soft);
+  color: var(--ui-ink);
+  font-size: 23px;
+  line-height: 1.3;
+  scroll-margin-top: 24px;
+}
+
+.manual-prose h3 {
+  margin: 26px 0 var(--ui-space-2);
+  color: var(--ui-ink-soft);
+  font-size: var(--ui-fs-card-title);
+  scroll-margin-top: 24px;
+}
+
+.manual-prose h4 {
+  margin: var(--ui-space-5) 0 6px;
+  font-size: var(--ui-fs-body);
+}
+
+.manual-prose p {
+  margin: 9px 0 var(--ui-space-3);
+}
+
+.manual-prose a {
+  color: #397d32;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.manual-prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 18px auto 26px;
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(33, 28, 38, .05);
+}
+
+.manual-prose :is(ul, ol) {
+  margin: var(--ui-space-2) 0 18px;
+  padding-left: var(--ui-space-6);
+}
+
+.manual-prose li {
+  margin: var(--ui-space-1) 0;
+  padding-left: 3px;
+}
+
+.manual-prose blockquote {
+  margin: var(--ui-space-4) 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-left: 4px solid #86b978;
+  background: #f4f8f1;
+  color: #5d5660;
+}
+
+.manual-prose code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #f2f0f4;
+  font-size: .9em;
+}
+
+.manual-prose pre {
+  overflow: auto;
+  padding: 15px;
+  border-radius: var(--ui-radius-md);
+  background: #242126;
+  color: #f6f3f7;
+}
+
+.manual-prose pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.manual-table-scroll {
+  width: 100%;
+  margin: 18px 0 26px;
+  overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-xs);
+}
+
+.manual-prose table {
+  width: 100%;
+  min-width: 560px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--ui-fs-control);
+  line-height: 1.55;
+}
+
+.manual-prose :is(th, td) {
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.manual-prose th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f0;
+  color: #3d5338;
+  font-size: var(--ui-fs-small);
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.manual-prose tr:last-child td {
+  border-bottom: 0;
+}
+
+.manual-prose tbody tr:nth-child(even) td {
+  background: #fafbf9;
+}
+
+.manual-prose tbody tr:hover td {
+  background: #f4f8f1;
+}
+
+.manual-prose td:first-child {
+  color: #51475a;
+  font-weight: 600;
+}
+
+.manual-back {
+  display: inline-flex;
+  margin: 0 0 var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-brand-soft);
+  color: #397d32;
+  font-size: var(--ui-fs-small);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.manual-back:hover {
+  background: #e4f2dd;
+  color: var(--ui-brand-dark);
+}
+
+
+/* --- 14. Responsive behaviour ------------------------------------------- */
+@media (max-width: 980px) {
+  .workspace-content .knowledge-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .manual-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manual-toc {
+    position: static;
+    max-height: 340px;
+  }
+
+  .manual-hero {
+    padding: 26px;
+  }
+
+  .manual-prose {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-content .project-view-switch {
+    width: 100%;
+  }
+
+  .workspace-content .project-view-switch a {
+    flex: 1;
+    padding: 9px var(--ui-space-2);
+    text-align: center;
+  }
+
+  .workspace-content :is(.gantt-header, .gantt-row) {
+    grid-template-columns: 190px minmax(600px, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-content .card {
+    padding: var(--ui-space-4);
+  }
+
+  .workspace-content .metric-card {
+    padding: 14px;
+  }
+
+  .workspace-content .metric-card .metric-value {
+    margin: var(--ui-space-2) 0 6px;
+  }
+
+  .workspace-content :is(.invoice-line, .order-line, .price-item, .goal-field) {
+    padding: var(--ui-space-3);
+  }
+
+  .workspace-content :is(.page-heading, .overview-heading, .admin-heading) {
+    margin-bottom: var(--ui-space-5);
+  }
+
+  .manual-module-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-content :is(.metrics-grid, .stats-grid) {
+    gap: 10px;
+  }
+
+  .workspace-content .badge,
+  .workspace-content :is(.status, .status-badge) {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-content *,
+  .manual-hero,
+  .manual-module-card {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+
+  .workspace-content .metric-card:hover,
+  .workspace-content .manual-module-card:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .manual-toc,
+  .manual-module-grid,
+  .manual-back {
+    display: none !important;
+  }
+
+  .manual-layout {
+    display: block;
+  }
+
+  .manual-prose {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}

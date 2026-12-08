@@ -32,7 +32,7 @@
     @empty<tr><td colspan="5" class="empty-state">No articles match. Create a space or draft an article to begin.</td></tr>@endforelse
     </tbody></table></div><div class="mt-4">{{ $articles->links() }}</div></section>
 
-    <div>
+    <div class="stack">
     @if($section === 'knowledge-bank' && $canCreate)<section class="card"><h2>Write an article</h2><p class="muted">New articles are drafts. A different reviewer must approve them before publication.</p>
         <form method="post" action="{{ route('knowledge.articles.store') }}" class="stack-form">@csrf<label>Knowledge space<select name="space_id" required><option value="">Choose a space</option>@foreach($spaces as $space)<option value="{{ $space->id }}">{{ $space->name }}</option>@endforeach</select></label><label>Title<input name="title" maxlength="220" required></label><label>Category<select name="category_id"><option value="">No category</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach</select></label><label>Summary<textarea name="summary" rows="2" maxlength="3000"></textarea></label><label>Article body<textarea name="body" rows="9" maxlength="500000" required></textarea></label><label>Tags <span class="muted">(comma separated)</span><input name="tags" maxlength="1000" placeholder="security, onboarding, policy"></label><button class="button button-primary">Save draft</button></form>
     </section>@endif

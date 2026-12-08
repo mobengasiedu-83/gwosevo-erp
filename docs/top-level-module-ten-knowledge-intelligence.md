@@ -27,6 +27,7 @@ Entries appear according to module availability and the signed-in user's permiss
 - **Custom Reports:** create, run and save reports using approved data sources, fields, filters, grouping and measures.
 - **Scheduled Reports:** save and pause report schedules and list authorized recipient user IDs. The schedule is setup metadata only; automated report generation and delivery are inactive.
 - **Exports:** download authorized saved reports as CSV. Source-level report permissions still apply.
+- **Paged lists:** saved custom reports, report schedules, popular knowledge searches, article feedback and the rows of a custom report are paged. A saved report lists its total row count and shows one page of rows at a time; the CSV export still contains the full result. Page size follows **Preferences → Page size**.
 
 ## Commissioning limits and decisions
 

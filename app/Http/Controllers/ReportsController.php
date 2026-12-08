@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Domain\Reports\BusinessReports;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -44,14 +46,18 @@ class ReportsController extends Controller
                 $value = $reports->aggregate($user, $organizationId, ['dataset' => $kpi->dataset, 'measure' => $kpi->measure, 'filter_field' => $kpi->filter_field, 'filter_value' => $kpi->filter_value, 'from' => $from, 'to' => $to]);
                 return (object) [...(array) $kpi, 'value' => $value, 'progress' => $kpi->target > 0 ? min(100, round($value / $kpi->target * 100)) : null];
             })->values();
-        $savedReports = DB::table('bi_custom_reports')->where('organization_id', $organizationId)
-            ->when(! $this->canManage($request), fn ($q) => $q->where('created_by', $user->id))->orderByDesc('updated_at')->get();
-        $schedules = $this->canManage($request)
-            ? DB::table('bi_report_schedules as s')->join('bi_custom_reports as r', 'r.id', '=', 's.report_id')->where('s.organization_id', $organizationId)->where('s.is_active', true)->select('s.*', 'r.name as report_name')->orderBy('s.next_run_at')->get()
-            : DB::table('bi_report_schedules as s')->join('bi_custom_reports as r', 'r.id', '=', 's.report_id')->where('s.organization_id', $organizationId)->where('s.created_by', $user->id)->where('s.is_active', true)->select('s.*', 'r.name as report_name')->orderBy('s.next_run_at')->get();
+        $savedReportsQuery = DB::table('bi_custom_reports')->where('organization_id', $organizationId)
+            ->when(! $this->canManage($request), fn ($q) => $q->where('created_by', $user->id))->orderByDesc('updated_at')->orderByDesc('id');
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
+        $reportOptions = (clone $savedReportsQuery)->get();
+        $savedReports = $savedReportsQuery->paginate($perPage, ['*'], 'reports')->withQueryString();
+        $scheduleQuery = DB::table('bi_report_schedules as s')->join('bi_custom_reports as r', 'r.id', '=', 's.report_id')->where('s.organization_id', $organizationId)->where('s.is_active', true)
+            ->when(! $this->canManage($request), fn ($q) => $q->where('s.created_by', $user->id))
+            ->select('s.*', 'r.name as report_name')->orderBy('s.next_run_at')->orderBy('s.id');
+        $schedules = $scheduleQuery->paginate($perPage, ['*'], 'schedules')->withQueryString();
         $section = (string) $request->query('section', 'executive');
         abort_unless(in_array($section, ['executive', 'custom', 'scheduled', 'exports'], true), 404);
-        return view('reports.index', compact('sources', 'widgets', 'kpis', 'savedReports', 'schedules', 'organizationId', 'from', 'to', 'section'));
+        return view('reports.index', compact('sources', 'widgets', 'kpis', 'savedReports', 'reportOptions', 'schedules', 'organizationId', 'from', 'to', 'section'));
     }
 
     public function section(Request $request, string $section, BusinessReports $reports)
@@ -97,6 +103,10 @@ class ReportsController extends Controller
         abort_unless(isset($sources[$item->dataset]), 403);
         $rows = $reports->rows($request->user(), (int) $item->organization_id, $definition);
         DB::table('bi_report_runs')->insert(['organization_id' => $item->organization_id, 'report_id' => $item->id, 'requested_by' => $request->user()->id, 'status' => 'success', 'row_count' => count($rows), 'created_at' => now(), 'updated_at' => now()]);
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
+        $page = max(1, (int) $request->query('page', 1));
+        $rows = (new LengthAwarePaginator(array_slice($rows, ($page - 1) * $perPage, $perPage), count($rows), $perPage, $page, ['pageName' => 'page']))
+            ->withPath(route('reports.run', $item->id))->appends($request->query());
         return view('reports.show', ['report' => $item, 'source' => $sources[$item->dataset], 'rows' => $rows]);
     }
 

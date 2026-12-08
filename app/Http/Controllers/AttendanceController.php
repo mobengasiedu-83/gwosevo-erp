@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Models\HrEmployee;
 use App\Models\Organization;
 use Illuminate\Http\Request;
@@ -52,9 +53,12 @@ class AttendanceController extends Controller
         $timesheetQuery = DB::table('hr_timesheets as t')->join('hr_employees as e', 'e.id', '=', 't.employee_id')->where('t.organization_id', $org->id);
         if ($scopeEmployeeIds !== null) { $recordsQuery->whereIn('a.employee_id', $scopeEmployeeIds); $leaveQuery->whereIn('l.employee_id', $scopeEmployeeIds); }
         if ($scopeEmployeeIds !== null && ! $request->user()->can('attendance.timesheets.manage')) $timesheetQuery->whereIn('t.employee_id', $scopeEmployeeIds);
-        $records = $recordsQuery->select('a.*', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('a.work_date')->limit(60)->get();
-        $leaveRequests = $leaveQuery->select('l.*', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('l.created_at')->limit(60)->get();
-        $timesheets = $timesheetQuery->select('t.*', 'e.first_name', 'e.last_name')->orderByDesc('t.work_date')->limit(60)->get();
+        $perPage = (int) app(Settings::class)->get('pagination', 15);
+        $pendingLeave = (clone $leaveQuery)->where('l.status', 'pending')->count();
+        $pendingTimesheets = (clone $timesheetQuery)->where('t.status', 'submitted')->count();
+        $records = $recordsQuery->select('a.*', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('a.work_date')->orderByDesc('a.id')->paginate($perPage, ['*'], 'records')->withQueryString();
+        $leaveRequests = $leaveQuery->select('l.*', 'e.first_name', 'e.last_name', 'e.employee_number')->orderByDesc('l.created_at')->orderByDesc('l.id')->paginate($perPage, ['*'], 'leave')->withQueryString();
+        $timesheets = $timesheetQuery->select('t.*', 'e.first_name', 'e.last_name')->orderByDesc('t.work_date')->orderByDesc('t.id')->paginate($perPage, ['*'], 'timesheets')->withQueryString();
         $types = DB::table('hr_leave_types')->where('organization_id', $org->id)->where('is_active', true)->orderBy('name')->get();
         $balances = $employee ? $types->map(function ($type) use ($employee, $org) {
             $balance = DB::table('hr_leave_balances')->where('organization_id', $org->id)->where('employee_id', $employee->id)->where('leave_type_id', $type->id)->where('year', now()->year)->first();
@@ -70,7 +74,6 @@ class AttendanceController extends Controller
         $shifts = DB::table('hr_shifts')->where('organization_id', $org->id)->where('is_active', true)->orderBy('name')->get();
         $holidays = DB::table('hr_holidays')->where('organization_id', $org->id)->whereBetween('holiday_on', [today()->startOfYear(), today()->endOfYear()])->orderBy('holiday_on')->get();
         $todayRecord = $employee ? DB::table('hr_attendance_records')->where('employee_id', $employee->id)->where('work_date', today())->first() : null;
-        $pendingLeave = $leaveRequests->where('status', 'pending')->count(); $pendingTimesheets = $timesheets->where('status', 'submitted')->count();
         $reports = null;
         if ($request->user()->can('attendance.reports.view')) {
             $reports = ['present' => DB::table('hr_attendance_records')->where('organization_id', $org->id)->whereBetween('work_date', [today()->startOfMonth(), today()->endOfMonth()])->where('status', 'present')->count(), 'late' => DB::table('hr_attendance_records')->where('organization_id', $org->id)->whereBetween('work_date', [today()->startOfMonth(), today()->endOfMonth()])->where('status', 'late')->count(), 'absent' => DB::table('hr_attendance_records')->where('organization_id', $org->id)->whereBetween('work_date', [today()->startOfMonth(), today()->endOfMonth()])->where('status', 'absent')->count(), 'leave_days' => (float) DB::table('hr_leave_requests')->where('organization_id', $org->id)->where('status', 'approved')->whereBetween('starts_on', [today()->startOfMonth(), today()->endOfMonth()])->sum('requested_days')];

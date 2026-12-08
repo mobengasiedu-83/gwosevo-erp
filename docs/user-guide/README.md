@@ -27,6 +27,12 @@ Across the ERP, forms use consistent label and control typography, field sizing,
 
 Workspace pages use a light green and warm neutral background tint behind white content cards to help distinguish page sections while keeping text and forms readable.
 
+### Reading lists, tiles and printouts
+
+Every workspace area now shares one interface layer, so the same element looks the same whichever module you are in. Headings follow a single size scale and secondary text is never smaller than the smallest readable label, which previously varied between screens. Cards and metric tiles line up on the same grid, figures in list columns use tabular numerals so amounts and counts stack neatly, and status labels such as *Draft*, *Pending review* or *Blocked* always pair their colour with plain text so the meaning survives colour-blindness and printing.
+
+Tables keep their action buttons compact and scroll sideways when a list is wider than the screen. Long tables are paged, so a screen never silently stops at an arbitrary row limit: page links appear below the table, each list keeps its own page position when a screen shows several tables, and the page size you choose in **Preferences** applies everywhere. On narrow screens metric tiles reduce to two columns, control groups stack, wide tables and the project Gantt chart scroll horizontally instead of squeezing their columns, and the manual's contents panel moves above the text. When you print a page — including this user manual — navigation, sidebars and the contents panel are omitted so only the document body is printed.
+
 ## Contents
 
 
@@ -88,7 +94,7 @@ Related fields and their action buttons align on wider screens and wrap as space
 
 Forms show validation messages when a required field or relationship is invalid. Correct the indicated fields and submit again. A success notice confirms a completed operation. Do not assume a change was saved if an error appears.
 
-List pages offer search and pagination where supported. Use the form's search button to apply a search. A blank list can mean no records, a search with no matches, or restricted access.
+List pages offer search and pagination. Use the form's search button to apply a search. Every record list is paged: the number of rows per page comes from **Preferences** → **Page size**, and a search or filter you have applied is kept when you move between pages. A blank list can mean no records, a search with no matches, or restricted access.
 
 Actions such as session revocation and review completion show a confirmation dialog. Read the consequence before choosing **Confirm change**. **Cancel** leaves the action unapplied.
 
@@ -141,7 +147,7 @@ The shared interface uses GWO SEVO imagery, fonts and green/red/yellow accents. 
 
 ### Preferences
 
-Open **Preferences**, select a three-letter currency code, financial-year starting month and page size, then save. Pagination is applied by supported lists. Currency/financial-year preferences do not create a finance ledger or convert existing amounts automatically.
+Open **Preferences**, select a three-letter currency code, financial-year starting month and page size, then save. The page size applies to every paged record list, including the registers on module dashboards and custom report output. Currency/financial-year preferences do not create a finance ledger or convert existing amounts automatically.
 
 ### Module availability
 
@@ -631,13 +637,17 @@ Recurring schedules can be weekly, monthly, quarterly or yearly. The scheduled d
 
 **Status:** Installed locally. Open Operations &amp; Projects → **Procurement, assets &amp; inventory**. Records are scoped to the active organization. The Administrator role has all module permissions; the Procurement role can submit and review purchasing, receive goods, manage stock and maintain assets. Assign the minimum role permissions needed for each user.
 
-Register suppliers and retain due-diligence notes. Staff with `procurement.requests.create` submit purchase requests; a different user with `procurement.requests.approve` approves or rejects them. Only approved requests can be converted into purchase orders. A request creator cannot approve their own request. Purchase orders and receipts support multiple lines, partial deliveries and discrepancy notes.
+The dashboard is an oversight screen: it lists requisitions awaiting approval, purchase orders awaiting receipt, stock at or below reorder level and disposals awaiting a decision, plus spend by currency. Each queue links to the submenu that owns the records, so supplier, order, stock and asset details are entered where they belong instead of on the dashboard.
 
-Create stock items and locations before receiving stock purchases. A goods receipt adds the accepted quantity to the chosen location. Transfer movements subtract from the source and add to the destination; adjustments require choosing one location and can add or remove stock. Negative stock is rejected. The overview highlights balances at or below their item's reorder level.
+Register suppliers under **Suppliers** and retain due-diligence notes. Staff with `procurement.requests.create` submit purchase requests under **Requisitions**; the department list offers the active departments from Organization structure, so create departments there first if the list is empty. A different user with `procurement.requests.approve` approves or rejects requests there or from **Approvals**. Only approved requests can be converted into purchase orders, which are issued under **Purchase Orders** and received under **Goods Receipt**. A request creator cannot approve their own request. Purchase orders and receipts support multiple lines, partial deliveries and discrepancy notes.
 
-Register assets with acquisition details, location and employee custody. Update assignment/status as custody changes, record maintenance work and mark it complete. Disposal is a separate approval: the requester cannot approve their own disposal, and approval marks the asset disposed and clears its assignee.
+Create stock items and locations under **Inventory** before receiving stock purchases. A goods receipt adds the accepted quantity to the chosen location. Transfer movements subtract from the source and add to the destination; adjustments require choosing one location and can add or remove stock. Negative stock is rejected. The inventory screen shows balances at or below their item's reorder level and pages recent movements.
 
-The spend summary groups purchase orders by currency. **Boundaries:** this is an operational purchasing and asset register, not an accounting or depreciation ledger. It does not compare supplier quotations, enforce budgets, create Finance invoices automatically, provide a supplier portal, scan barcodes, run stocktakes or send supplier communications. Review purchasing limits, independent approval, stock procedures and custody records before production use. See the [Module 17 operations guide](../module-seventeen.md).
+Register assets under **Asset Register** with acquisition details, location and employee custody. Maintain the asset category list on the same screen first: each category you add becomes a choice in the Category dropdown, and the register form only accepts categories from that list, so classification stays consistent across the register. Update assignment/status as custody changes from the same asset row, or hand the asset over from the **Assignments** submenu (asset, employee, optional location and status; blank location or notes keep the current values, and disposed assets cannot be reassigned). Schedule maintenance from the asset row and mark work complete under **Maintenance**. Disposal is a separate approval: submit the request from the asset row, and an authorized approver decides under **Transfers & Disposal**. The requester cannot approve their own disposal, and approval marks the asset disposed and clears its assignee.
+
+Every custody handover is confirmed by the person receiving the asset. Assigning an asset — from **Assignments**, from the asset row, or when registering an asset that already names an assignee — emails that person the full asset details and sends an in-app notification. The email opens **My asset custody**, a personal page that lists the assets assigned to you; review the details, add an optional condition note such as visible damage, and click **Accept custody**. Until then the register and the asset row show **Awaiting acceptance**; afterwards they show the acceptance date. Only the current assignee can accept, the page needs no procurement permission, and reassigning the asset to someone else starts a new handover. If the details are wrong or the item never arrived, do not accept — contact the asset administrator, who can reassign or correct the record.
+
+The spend summary on the dashboard groups purchase orders by currency. **Boundaries:** this is an operational purchasing and asset register, not an accounting or depreciation ledger. It does not compare supplier quotations, enforce budgets, create Finance invoices automatically, provide a supplier portal, scan barcodes, run stocktakes or send supplier communications. Review purchasing limits, independent approval, stock procedures and custody records before production use. See the [Module 17 operations guide](../module-seventeen.md).
 
 ## Module 18 — Knowledge bank and AI search
 

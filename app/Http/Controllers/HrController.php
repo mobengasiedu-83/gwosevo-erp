@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Branch;
@@ -129,7 +130,8 @@ class HrController extends Controller
             ->whereNotNull('renewal_date')
             ->whereBetween('renewal_date', [today(), today()->addDays(90)])
             ->orderBy('renewal_date')
-            ->get();
+            ->orderBy('id')
+            ->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'contracts')->withQueryString();
 
         return view('hr.reports', compact('org', 'statusCounts', 'total', 'active', 'departures', 'averageTenureYears', 'turnoverPercent', 'expiringContracts'));
     }

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Domain\CRM\LeadService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use App\Domain\Identity\LeadAccess;
 use App\Http\Controllers\Controller;
 use App\Models\MarketingAffiliate;
@@ -41,13 +43,13 @@ class MarketingController extends Controller
         $leadCount = $leads ? (clone $leads)->whereNotNull('marketing_campaign_id')->count() : null;
         $convertedCount = $leads ? (clone $leads)->whereNotNull('marketing_campaign_id')->whereNotNull('converted_at')->count() : null;
         $stats = ['campaigns' => (clone $all)->count(), 'active' => (clone $all)->where('status', 'active')->count(), 'leads' => $leadCount, 'converted' => $convertedCount];
-        $affiliates = MarketingAffiliate::where('organization_id', $org)->orderBy('name')->limit(50)->get();
+        $affiliates = MarketingAffiliate::where('organization_id', $org)->orderBy('name')->orderBy('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'affiliates')->withQueryString();
         $owners = User::where('status', 'active')->whereHas('organizations', fn ($q) => $q->whereKey($org))->orderBy('name')->get();
         $sources = config('crm.sources', []);
         $industries = $leads ? (clone $leads)->whereNotNull('industry')->where('industry', '!=', '')->distinct()->orderBy('industry')->limit(100)->pluck('industry') : collect();
         $consents = $request->user()->can('marketing.consent.manage')
-            ? MarketingConsent::where('organization_id', $org)->latest('updated_at')->limit(20)->get()
-            : collect();
+            ? MarketingConsent::where('organization_id', $org)->latest('updated_at')->orderByDesc('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'consents')->withQueryString()
+            : new LengthAwarePaginator([], 0, (int) app(Settings::class)->get('pagination', 15));
         return view('marketing.index', compact('campaigns', 'campaignOptions', 'stats', 'affiliates', 'owners', 'sources', 'industries', 'consents'));
     }
 

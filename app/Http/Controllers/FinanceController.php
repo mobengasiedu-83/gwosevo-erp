@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
 use App\Domain\Administration\NumberSequence;
+use App\Domain\Administration\Settings;
 use App\Domain\Finance\FinanceService;
 use App\Models\Organization;
 use Illuminate\Http\Request;
@@ -51,33 +52,60 @@ class FinanceController extends Controller
         );
         abort_unless($this->canDo($request, 'finance.view') || $this->canDo($request, $permission) || $overviewAccess, 403);
         $org=$this->org($request);
-        $invoices=DB::table('finance_invoices')->where('organization_id',$org->id)->orderByDesc('invoice_date')->orderByDesc('id')->limit(150)->get();
+        $perPage=(int)app(Settings::class)->get('pagination',15);
+        $invoiceQuery=DB::table('finance_invoices')->where('organization_id',$org->id)->orderByDesc('invoice_date')->orderByDesc('id');
+        $invoices=$section==='invoices' ? $invoiceQuery->paginate($perPage,['*'],'invoices')->withQueryString() : $invoiceQuery->limit(200)->get();
         foreach($invoices as $invoice){$invoice->paid=(float)DB::table('finance_payment_allocations as a')->join('finance_payments as p','p.id','=','a.payment_id')->where('a.invoice_id',$invoice->id)->where('p.status','posted')->sum('a.amount');$invoice->credited=(float)DB::table('finance_credit_notes')->where('invoice_id',$invoice->id)->where('status','issued')->sum('total');$invoice->outstanding=max(0,(float)$invoice->total-$invoice->paid-$invoice->credited);$invoice->latest_approval=DB::table('finance_invoice_approvals')->where('invoice_id',$invoice->id)->orderByDesc('id')->first();}
-        $payments=DB::table('finance_payments')->where('organization_id',$org->id)->orderByDesc('paid_on')->limit(60)->get();
-        $expenses=DB::table('finance_expenses as e')->join('users as u','u.id','=','e.claimant_id')->where('e.organization_id',$org->id)->where(function($q)use($request){if(!$this->canDo($request,'finance.expenses.approve')&&!$this->canDo($request,'finance.expenses.manage'))$q->where('e.claimant_id',$request->user()->id); })->select('e.*','u.name as claimant_name')->orderByDesc('e.spent_on')->limit(80)->get();
-        $credits=DB::table('finance_credit_notes as c')->join('finance_invoices as i','i.id','=','c.invoice_id')->where('c.organization_id',$org->id)->select('c.*','i.reference as invoice_reference')->orderByDesc('c.created_at')->limit(60)->get();
-        $taxCodes=DB::table('finance_tax_codes')->where('organization_id',$org->id)->orderBy('code')->get();$budgets=DB::table('finance_budgets')->where('organization_id',$org->id)->where('status','active')->orderBy('starts_on')->get();
-        foreach($budgets as $budget){$q=DB::table('finance_invoices')->where('organization_id',$org->id)->where('currency',$budget->currency)->whereIn('status',['issued','part_paid','paid','overdue'])->whereBetween('invoice_date',[$budget->starts_on,$budget->ends_on]);if($budget->department_name)$q->where('department_name',$budget->department_name);if($budget->service_name)$q->where('service_name',$budget->service_name);$budget->actual=(float)$q->sum('total');$budget->variance=(float)$budget->amount-$budget->actual;}
-        $recurring=DB::table('finance_recurring_schedules')->where('organization_id',$org->id)->orderBy('next_invoice_on')->get();$limits=DB::table('finance_approval_limits')->where('organization_id',$org->id)->orderBy('role_name')->get();
-        $receivables=[];$receivablesByCurrency=[];$overdueCount=0;
-        $open=DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','overdue'])->get();
-        foreach($open as $invoice){
+        $payments=DB::table('finance_payments')->where('organization_id',$org->id)->orderByDesc('paid_on')->orderByDesc('id')->paginate($perPage,['*'],'payments')->withQueryString();
+        $expenses=DB::table('finance_expenses as e')->join('users as u','u.id','=','e.claimant_id')->where('e.organization_id',$org->id)->where(function($q)use($request){if(!$this->canDo($request,'finance.expenses.approve')&&!$this->canDo($request,'finance.expenses.manage'))$q->where('e.claimant_id',$request->user()->id); })->select('e.*','u.name as claimant_name')->orderByDesc('e.spent_on')->orderByDesc('e.id')->paginate($perPage,['*'],'expenses')->withQueryString();
+        $credits=DB::table('finance_credit_notes as c')->join('finance_invoices as i','i.id','=','c.invoice_id')->where('c.organization_id',$org->id)->select('c.*','i.reference as invoice_reference')->orderByDesc('c.created_at')->orderByDesc('c.id')->paginate($perPage,['*'],'credits')->withQueryString();
+        $taxCodes=DB::table('finance_tax_codes')->where('organization_id',$org->id)->orderBy('code')->orderBy('id')->paginate($perPage,['*'],'tax-codes')->withQueryString();
+        $activeTaxCodes=DB::table('finance_tax_codes')->where('organization_id',$org->id)->where('is_active',true)->orderBy('code')->get();
+        $budgetActuals=function($budget)use($org){$q=DB::table('finance_invoices')->where('organization_id',$org->id)->where('currency',$budget->currency)->whereIn('status',['issued','part_paid','paid','overdue'])->whereBetween('invoice_date',[$budget->starts_on,$budget->ends_on]);if($budget->department_name)$q->where('department_name',$budget->department_name);if($budget->service_name)$q->where('service_name',$budget->service_name);$budget->actual=(float)$q->sum('total');$budget->variance=(float)$budget->amount-$budget->actual;return $budget;};
+        $budgetQuery=DB::table('finance_budgets')->where('organization_id',$org->id)->where('status','active')->orderBy('starts_on')->orderBy('id');
+        $budgets=$budgetQuery->paginate($perPage,['*'],'budgets')->withQueryString()->through($budgetActuals);
+        $budgetSummary=(clone $budgetQuery)->get()->map($budgetActuals);
+        $recurring=DB::table('finance_recurring_schedules')->where('organization_id',$org->id)->orderBy('next_invoice_on')->orderBy('id')->paginate($perPage,['*'],'recurring')->withQueryString();
+        $limits=DB::table('finance_approval_limits')->where('organization_id',$org->id)->orderBy('role_name')->orderBy('id')->paginate($perPage,['*'],'limits')->withQueryString();
+        $receivablesByCurrency=[];$overdueCount=0;
+        $open=DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','overdue'])->orderBy('due_date')->orderBy('id');
+        foreach((clone $open)->cursor() as $invoice){
             $paid=(float)DB::table('finance_payment_allocations as a')->join('finance_payments as p','p.id','=','a.payment_id')->where('a.invoice_id',$invoice->id)->where('p.status','posted')->sum('a.amount');
             $credits=(float)DB::table('finance_credit_notes')->where('invoice_id',$invoice->id)->where('status','issued')->sum('total');$balance=max(0,(float)$invoice->total-$paid-$credits);
             $dueDate = \Illuminate\Support\Carbon::parse($invoice->due_date)->startOfDay();
             $daysOverdue = $dueDate->lt(today()->startOfDay()) ? (int) $dueDate->diffInDays(today()->startOfDay()) : 0;
             if($daysOverdue > 0)$overdueCount++;
-            $receivables[] = (object) ['reference' => $invoice->reference, 'customer_name' => $invoice->customer_name, 'currency' => $invoice->currency, 'invoice_date' => $invoice->invoice_date, 'due_date' => $invoice->due_date, 'total' => (float) $invoice->total, 'balance' => $balance, 'days_overdue' => $daysOverdue, 'status' => $invoice->status];
             $receivablesByCurrency[$invoice->currency] ??= ['total'=>0,'current'=>0,'days_1_30'=>0,'days_31_60'=>0,'days_61_90'=>0,'days_90_plus'=>0];
             $bucket=$daysOverdue===0?'current':($daysOverdue<=30?'days_1_30':($daysOverdue<=60?'days_31_60':($daysOverdue<=90?'days_61_90':'days_90_plus')));
             $receivablesByCurrency[$invoice->currency]['total'] += $balance;
             $receivablesByCurrency[$invoice->currency][$bucket] += $balance;
         }
         if (!$receivablesByCurrency) $receivablesByCurrency = ['GHS'=>['total'=>0,'current'=>0,'days_1_30'=>0,'days_31_60'=>0,'days_61_90'=>0,'days_90_plus'=>0]];
+        $receivables=(clone $open)->paginate($perPage,['*'],'receivables')->withQueryString()->through(function($invoice){
+            $paid=(float)DB::table('finance_payment_allocations as a')->join('finance_payments as p','p.id','=','a.payment_id')->where('a.invoice_id',$invoice->id)->where('p.status','posted')->sum('a.amount');
+            $credited=(float)DB::table('finance_credit_notes')->where('invoice_id',$invoice->id)->where('status','issued')->sum('total');
+            $dueDate=\Illuminate\Support\Carbon::parse($invoice->due_date)->startOfDay();
+            $daysOverdue=$dueDate->lt(today()->startOfDay())?(int)$dueDate->diffInDays(today()->startOfDay()):0;
+            return (object) ['reference' => $invoice->reference, 'customer_name' => $invoice->customer_name, 'currency' => $invoice->currency, 'invoice_date' => $invoice->invoice_date, 'due_date' => $invoice->due_date, 'total' => (float) $invoice->total, 'balance' => max(0,(float)$invoice->total-$paid-$credited), 'days_overdue' => $daysOverdue, 'status' => $invoice->status];
+        });
         $invoiceTotals=DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','paid','overdue'])->selectRaw('currency, sum(total) as amount')->groupBy('currency')->orderBy('currency')->get();
         $collectionTotals=DB::table('finance_payments')->where('organization_id',$org->id)->where('status','posted')->selectRaw('currency, sum(amount) as amount')->groupBy('currency')->orderBy('currency')->get();
-        $currency=$invoices->first()->currency??'GHS';$metrics=['expenses_pending'=>DB::table('finance_expenses')->where('organization_id',$org->id)->where('status','pending_approval')->count(),'overdue_invoices'=>$overdueCount];
-        $revenue=DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','paid','overdue'])->whereBetween('invoice_date',[today()->startOfYear()->toDateString(),today()->endOfYear()->toDateString()])->selectRaw("customer_name, coalesce(service_name, 'Unspecified') as service_name, coalesce(department_name, 'Unallocated') as department_name, currency, sum(total) as total, sum(tax_total) as tax_total")->groupBy('customer_name','service_name','department_name','currency')->orderByDesc('total')->limit(100)->get();
+        $currency=DB::table('finance_invoices')->where('organization_id',$org->id)->orderByDesc('invoice_date')->orderByDesc('id')->value('currency')??'GHS';
+        $metrics=['expenses_pending'=>DB::table('finance_expenses')->where('organization_id',$org->id)->where('status','pending_approval')->count(),'overdue_invoices'=>$overdueCount];
+        $invoiceCounts=[
+            'pending'=>(int)DB::table('finance_invoices')->where('organization_id',$org->id)->where('status','pending_approval')->count(),
+            'open'=>(int)DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','overdue'])->count(),
+            'billed'=>(int)DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','paid','overdue'])->count(),
+        ];
+        $paymentCounts=['unreconciled'=>(int)DB::table('finance_payments')->where('organization_id',$org->id)->where('is_reconciled',false)->count()];
+        $creditCounts=DB::table('finance_credit_notes')->where('organization_id',$org->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total','status');
+        $expenseCounts=DB::table('finance_expenses')->where('organization_id',$org->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total','status');
+        $recurringCounts=[
+            'active'=>(int)DB::table('finance_recurring_schedules')->where('organization_id',$org->id)->where('is_active',true)->count(),
+            'due'=>(int)DB::table('finance_recurring_schedules')->where('organization_id',$org->id)->where('is_active',true)->where('next_invoice_on','<=',today()->toDateString())->count(),
+        ];
+        $taxCodeCounts=['active'=>(int)DB::table('finance_tax_codes')->where('organization_id',$org->id)->where('is_active',true)->count()];
+        $revenue=DB::table('finance_invoices')->where('organization_id',$org->id)->whereIn('status',['issued','part_paid','paid','overdue'])->whereBetween('invoice_date',[today()->startOfYear()->toDateString(),today()->endOfYear()->toDateString()])->selectRaw("customer_name, coalesce(service_name, 'Unspecified') as service_name, coalesce(department_name, 'Unallocated') as department_name, currency, sum(total) as total, sum(tax_total) as tax_total")->groupBy('customer_name','service_name','department_name','currency')->orderByDesc('total')->paginate($perPage,['*'],'revenue')->withQueryString();
         $sectionMetaBySection = [
             'overview' => ['Finance overview', 'Revenue, receivables and current finance activity.'],
             'invoices' => ['Invoices', 'Create, approve, issue and track customer invoices.'],
@@ -94,20 +122,20 @@ class FinanceController extends Controller
         ];
         $sectionMeta = $sectionMetaBySection[$section] ?? $sectionMetaBySection['overview'];
         $sectionSummary = match ($section) {
-            'invoices' => [['Invoices', $invoices->count()], ['Awaiting approval', $invoices->where('status', 'pending_approval')->count()], ['Issued / open', $invoices->whereIn('status', ['issued','part_paid','overdue'])->count()], ['Overdue', $metrics['overdue_invoices']]],
-            'payments' => [['Payments', $payments->count()], ['Unreconciled', $payments->where('is_reconciled', false)->count()], ['Collected', $collectionTotals->map(fn ($row) => $row->currency.' '.number_format($row->amount, 2))->join(' · ') ?: '—']],
-            'credits' => [['Credit notes', $credits->count()], ['Awaiting approval', $credits->where('status','pending_approval')->count()], ['Issued', $credits->where('status','issued')->count()]],
-            'expenses' => [['Claims', $expenses->count()], ['Awaiting review', $expenses->where('status','pending_approval')->count()], ['Approved', $expenses->where('status','approved')->count()], ['Reimbursed', $expenses->where('status','reimbursed')->count()]],
-            'budgets' => [['Active budgets', $budgets->count()], ['Over budget', $budgets->where('variance', '<', 0)->count()], ['Within budget', $budgets->where('variance', '>=', 0)->count()]],
-            'tax-codes' => [['Tax codes', $taxCodes->count()], ['Active', $taxCodes->where('is_active', true)->count()]],
-            'recurring' => [['Schedules', $recurring->count()], ['Active', $recurring->where('is_active', true)->count()], ['Due', $recurring->where('next_invoice_on', '<=', today()->toDateString())->where('is_active', true)->count()]],
-            'limits' => [['Configured limits', $limits->count()], ['Pending approvals', $invoices->where('status','pending_approval')->count()]],
-            'reports' => [['Open receivables', collect($receivablesByCurrency)->map(fn ($row, $ccy) => $ccy.' '.number_format($row['total'], 2))->join(' · ')], ['Overdue invoices', $metrics['overdue_invoices']], ['Revenue rows', $revenue->count()]],
-            'revenue' => [['Revenue groups', $revenue->count()], ['Billed invoices', $invoices->whereIn('status', ['issued','part_paid','paid','overdue'])->count()], ['Current-year basis', today()->year]],
-            'receivables' => [['Open invoices', count($receivables)], ['Overdue invoices', $metrics['overdue_invoices']], ['Outstanding', collect($receivablesByCurrency)->map(fn ($row, $ccy) => $ccy.' '.number_format($row['total'], 2))->join(' · ')]],
+            'invoices' => [['Invoices', $invoices->total()], ['Awaiting approval', $invoiceCounts['pending']], ['Issued / open', $invoiceCounts['open']], ['Overdue', $metrics['overdue_invoices']]],
+            'payments' => [['Payments', $payments->total()], ['Unreconciled', $paymentCounts['unreconciled']], ['Collected', $collectionTotals->map(fn ($row) => $row->currency.' '.number_format($row->amount, 2))->join(' · ') ?: '—']],
+            'credits' => [['Credit notes', $credits->total()], ['Awaiting approval', (int) ($creditCounts['pending_approval'] ?? 0)], ['Issued', (int) ($creditCounts['issued'] ?? 0)]],
+            'expenses' => [['Claims', $expenses->total()], ['Awaiting review', (int) ($expenseCounts['pending_approval'] ?? 0)], ['Approved', (int) ($expenseCounts['approved'] ?? 0)], ['Reimbursed', (int) ($expenseCounts['reimbursed'] ?? 0)]],
+            'budgets' => [['Active budgets', $budgetSummary->count()], ['Over budget', $budgetSummary->filter(fn ($budget) => $budget->variance < 0)->count()], ['Within budget', $budgetSummary->filter(fn ($budget) => $budget->variance >= 0)->count()]],
+            'tax-codes' => [['Tax codes', $taxCodes->total()], ['Active', $taxCodeCounts['active']]],
+            'recurring' => [['Schedules', $recurring->total()], ['Active', $recurringCounts['active']], ['Due', $recurringCounts['due']]],
+            'limits' => [['Configured limits', $limits->total()], ['Pending approvals', $invoiceCounts['pending']]],
+            'reports' => [['Open receivables', collect($receivablesByCurrency)->map(fn ($row, $ccy) => $ccy.' '.number_format($row['total'], 2))->join(' · ')], ['Overdue invoices', $metrics['overdue_invoices']], ['Revenue rows', $revenue->total()]],
+            'revenue' => [['Revenue groups', $revenue->total()], ['Billed invoices', $invoiceCounts['billed']], ['Current-year basis', today()->year]],
+            'receivables' => [['Open invoices', $receivables->total()], ['Overdue invoices', $metrics['overdue_invoices']], ['Outstanding', collect($receivablesByCurrency)->map(fn ($row, $ccy) => $ccy.' '.number_format($row['total'], 2))->join(' · ')]],
             default => [['Issued invoices', $invoiceTotals->map(fn ($row) => $row->currency.' '.number_format($row->amount, 2))->join(' · ') ?: '—'], ['Payments collected', $collectionTotals->map(fn ($row) => $row->currency.' '.number_format($row->amount, 2))->join(' · ') ?: '—'], ['Open receivables', collect($receivablesByCurrency)->map(fn ($row, $ccy) => $ccy.' '.number_format($row['total'], 2))->join(' · ')], ['Overdue invoices', $metrics['overdue_invoices']], ['Claims awaiting approval', $metrics['expenses_pending']]],
         };
-        return view('finance.index',compact('org','section','sectionMeta','sectionSummary','invoices','payments','expenses','credits','taxCodes','budgets','recurring','limits','receivables','receivablesByCurrency','invoiceTotals','collectionTotals','metrics','revenue','currency'));
+        return view('finance.index',compact('org','section','sectionMeta','sectionSummary','invoices','payments','expenses','credits','taxCodes','activeTaxCodes','budgets','recurring','limits','receivables','receivablesByCurrency','invoiceTotals','collectionTotals','metrics','revenue','currency'));
     }
 
     private function invoiceFor(Request $r,Organization $org,int $id){return DB::table('finance_invoices')->where('organization_id',$org->id)->where('id',$id)->first()?:abort(404);}

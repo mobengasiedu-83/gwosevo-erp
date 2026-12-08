@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
+use App\Domain\Administration\Settings;
 use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\TaskAssignedNotification;
@@ -46,11 +47,13 @@ class ProjectsController extends Controller
         $this->enabled(); abort_unless($this->has($request, 'projects.view') || $this->has($request, 'projects.manage') || $this->has($request, 'projects.tasks.manage'), 403); $org = $this->org($request); $user = $request->user();
         $query = DB::table('projects as p')->join('users as u', 'u.id', '=', 'p.owner_id')->where('p.organization_id', $org->id);
         if (! $this->has($request, 'projects.manage')) $query->where(function ($q) use ($user) { $q->where('p.owner_id', $user->id)->orWhereExists(fn ($m) => $m->selectRaw('1')->from('project_members as pm')->whereColumn('pm.project_id', 'p.id')->where('pm.user_id', $user->id))->orWhereExists(fn ($t) => $t->selectRaw('1')->from('project_tasks as pt')->whereColumn('pt.project_id', 'p.id')->where('pt.owner_id', $user->id)); });
-        $projects = $query->select('p.*', 'u.name as owner_name')->orderByDesc('p.updated_at')->get()->map(function ($p) {
-            $p->task_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNull('parent_task_id')->count();
-            $p->done_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNull('parent_task_id')->where('status', 'done')->count();
-            $p->overdue_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNotIn('status', ['done','cancelled'])->whereDate('due_on', '<', today())->count(); return $p;
-        });
+        $projects = $query->select('p.*', 'u.name as owner_name')->orderByDesc('p.updated_at')->orderByDesc('p.id')
+            ->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'projects')->withQueryString()
+            ->through(function ($p) {
+                $p->task_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNull('parent_task_id')->count();
+                $p->done_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNull('parent_task_id')->where('status', 'done')->count();
+                $p->overdue_count = DB::table('project_tasks')->where('project_id', $p->id)->whereNotIn('status', ['done','cancelled'])->whereDate('due_on', '<', today())->count(); return $p;
+            });
         $users = $org->users()->where('users.status', 'active')->orderBy('users.name')->get(['users.id','users.name']);
         $reports = $this->has($request, 'projects.reports.view') ? [
             'overdue' => DB::table('project_tasks')->where('organization_id',$org->id)->whereNotIn('status',['done','cancelled'])->whereDate('due_on','<',today())->count(),

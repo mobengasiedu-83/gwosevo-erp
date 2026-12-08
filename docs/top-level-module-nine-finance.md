@@ -30,6 +30,7 @@ Tax Codes and Approval Limits are setup pages linked from the Finance dashboard.
 - **Revenue:** view billed invoice totals grouped by client, service and department for the current calendar year.
 - **Receivables:** view open invoice balances and aging buckets, separated by currency.
 - **Reports:** review revenue and receivables. Authorized users can export invoice data to CSV.
+- **Paged lists:** invoices, payments, credit notes, expense claims, budgets, tax codes, recurring schedules, approval limits, revenue groups, open receivables and the overview revenue table are paged, each with its own page position. Summary figures always cover the whole organization, not only the visible page. Page size follows **Preferences → Page size**.
 
 ## Before operating
 

@@ -32,7 +32,7 @@ class SecurityCentreController extends Controller
             'health' => $this->health($failedJobs, $queuedJobs, $queueBeat, $scheduleBeat),
             'incidents' => DB::table('security_incidents as i')->leftJoin('users as u', 'u.id', '=', 'i.assigned_to')->where('i.organization_id', $org)->select('i.*', 'u.name as assignee')->latest('i.created_at')->paginate(10, ['*'], 'incidents')->withQueryString(),
             'backups' => DB::table('security_backup_records as b')->leftJoin('users as u', 'u.id', '=', 'b.recorded_by')->where('b.organization_id', $org)->select('b.*', 'u.name as recorded_by_name')->latest('b.backup_at')->paginate(10, ['*'], 'backups')->withQueryString(),
-            'rotations' => DB::table('security_rotation_records as r')->leftJoin('users as u', 'u.id', '=', 'r.owner_id')->where('r.organization_id', $org)->select('r.*', 'u.name as owner_name')->orderByRaw('r.next_due_at is null, r.next_due_at asc')->limit(30)->get(),
+            'rotations' => DB::table('security_rotation_records as r')->leftJoin('users as u', 'u.id', '=', 'r.owner_id')->where('r.organization_id', $org)->select('r.*', 'u.name as owner_name')->orderByRaw('r.next_due_at is null, r.next_due_at asc')->orderBy('r.id')->paginate((int) app(\App\Domain\Administration\Settings::class)->get('pagination', 15), ['*'], 'rotations')->withQueryString(),
             'recoveryPlan' => DB::table('security_recovery_plans')->where('organization_id', $org)->first(),
             'classifications' => DB::table('security_classifications')->orderBy('dataset')->get(),
             'retentionPolicies' => DB::table('security_retention_policies')->whereNull('organization_id')->orderBy('category')->get(),
