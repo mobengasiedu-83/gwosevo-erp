@@ -13,5 +13,5 @@
 @endif
 {{ $slot }}
 <x-turnstile />
-</div><footer class="auth-footer"><span>© {{ now()->year }} GWO SEVO Solutions. All rights reserved.</span><a href="https://gwosevo.com" target="_blank" rel="noopener noreferrer">gwosevo.com ↗</a></footer></main>
+</div><footer class="auth-footer"><span>© {{ now()->year }} GWO SEVO Solutions. All rights reserved.</span><span class="auth-legal"><a href="{{ route('legal.privacy') }}">Privacy policy</a><a href="{{ route('legal.terms') }}">Terms of service</a><a href="https://gwosevo.com" target="_blank" rel="noopener noreferrer">gwosevo.com ↗</a></span></footer></main>
 </div></body></html>

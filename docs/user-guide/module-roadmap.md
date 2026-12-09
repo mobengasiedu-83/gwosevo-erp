@@ -204,7 +204,7 @@ See [Module 05 setup and user guide](../module-five.md). The specifications requ
 
 ## Module 10 Marketing, Campaigns & Lead Generation
 
-**Status:** Installed locally. Campaign planning, scoped CRM segments, campaign tasks and budgets, landing-page lead capture, affiliate attribution, and channel-specific consent records are available. Outbound campaign delivery and commission settlement are not included.
+**Status:** Installed locally. Campaign planning, scoped CRM segments, campaign tasks and budgets, landing-page lead capture, affiliate attribution, and channel-specific consent records are available. The sidebar group **Marketing & Digital Analytics** also carries the read-only Google Analytics 4 dashboard with stored snapshots, per-product property mapping and scheduled sync. Outbound campaign delivery, commission settlement, advertising-cost and revenue-attribution reporting are not included.
 
 **Purpose:** Measure acquisition campaigns and lead attribution.
 

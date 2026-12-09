@@ -193,7 +193,12 @@
 @if(in_array($section, ['status', 'connectors'], true) && $canViewAnalytics && session('google_analytics_report'))
 @php($analyticsReport = session('google_analytics_report'))
 <section class="integration-panel mb-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="analytics-report-title">
-    <h2 id="analytics-report-title" class="text-xl font-semibold">Google Analytics report · Property {{ $analyticsReport['property_id'] }}</h2><p class="mt-1 text-sm text-slate-500">{{ $analyticsReport['period'] }}</p>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 id="analytics-report-title" class="text-xl font-semibold">Google Analytics report · Property {{ $analyticsReport['property_id'] }}</h2><p class="mt-1 text-sm text-slate-500">{{ $analyticsReport['period'] }}</p></div>
+        @can('marketing.analytics.view')
+        <a class="workspace-action" href="{{ route('marketing.analytics.index') }}">Open analytics dashboard</a>
+        @endcan
+    </div>
     <div class="mt-4 grid gap-3 sm:grid-cols-3">@foreach(['sessions' => 'Sessions', 'active_users' => 'Active users', 'conversions' => 'Conversions'] as $metric => $label)<div class="rounded-lg bg-slate-50 p-4"><p class="text-sm text-slate-500">{{ $label }}</p><p class="mt-1 text-xl font-semibold">{{ $analyticsReport['totals'][$metric] }}</p></div>@endforeach</div>
     <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100 text-slate-600"><tr><th class="p-3">Channel</th><th class="p-3">Sessions</th><th class="p-3">Active users</th><th class="p-3">Conversions</th></tr></thead><tbody>@forelse($analyticsReport['rows'] as $row)<tr class="border-t"><td class="p-3">{{ $row['channel'] }}</td><td class="p-3">{{ $row['sessions'] }}</td><td class="p-3">{{ $row['active_users'] }}</td><td class="p-3">{{ $row['conversions'] }}</td></tr>@empty<tr><td colspan="4" class="p-4 text-center text-slate-500">No channel data was returned for this period.</td></tr>@endforelse</tbody></table></div>
 </section>

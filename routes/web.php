@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdministrationController;
 use App\Http\Controllers\Admin\ReferenceTransferController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DigitalAnalyticsController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Controllers\CalendarSyncController;
 use App\Http\Controllers\GroupOverviewController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\ProjectWorkspaceController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\ProcurementController;
 use App\Http\Controllers\KnowledgeController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\IntegrationController;
@@ -39,6 +41,8 @@ use App\Http\Middleware\AdministrationAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
+Route::get('/legal/privacy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/legal/terms', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/support/submit/{organization:code}', [TicketController::class, 'portalForm'])->name('support.portal.create');
 Route::post('/support/submit/{organization:code}', [TicketController::class, 'portalCreate'])->middleware('throttle:10,1')->name('support.portal.store');
 Route::get('/support/portal/{token}', [TicketController::class, 'portalShow'])->where('token', '[A-Za-z0-9]{64}')->name('support.portal.show');
@@ -349,6 +353,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/landing-pages', [MarketingController::class, 'landingPage'])->name('landing-pages.store');
         Route::post('/affiliates', [MarketingController::class, 'affiliate'])->name('affiliates.store');
         Route::post('/consents', [MarketingController::class, 'consent'])->name('consents.store');
+    });
+    Route::prefix('marketing/analytics')->name('marketing.analytics.')->group(function () {
+        Route::get('/', [DigitalAnalyticsController::class, 'index'])->name('index');
+        Route::post('/sync', [DigitalAnalyticsController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
+        Route::put('/properties/{connection}', [DigitalAnalyticsController::class, 'updateMapping'])->whereNumber('connection')->name('mapping');
     });
     Route::prefix('social')->name('social.')->group(function () {
         Route::get('/', [SocialMediaController::class, 'dashboard'])->name('dashboard');

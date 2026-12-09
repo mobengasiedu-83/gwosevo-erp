@@ -18,7 +18,7 @@ The Social Media Management menu contains the 15 specified areas:
 12. Approval Workflows
 13. Social Analytics
 14. Automation Rules
-15. Social Media Settings
+15. Lead capture connectors (opens Integration & API Management → Connector settings; no connector settings live in this menu)
 
 ## What is available
 
@@ -37,7 +37,7 @@ The Social Media Management menu contains the 15 specified areas:
 
 These connections are limited to inbound Facebook Lead Ads, Google Ads lead forms, WhatsApp Business messages, LinkedIn Lead Gen Forms, and Snapchat Lead Ads. They do not publish posts, run campaigns, send replies, or import advertising analytics. Instagram, X, and TikTok are not connected. Account profiles remain separate from provider authorization; approval is an internal review only.
 
-Social connector configuration is managed centrally from **Integration & API Management → Connector settings → Lead Capture**. The **Social Media Settings** link opens the central integration area; choose a provider card to open its configuration dialog. Roles can be granted separate Lead Capture view and manage permissions from **Administration → Roles and Permissions**. View access does not permit changing connection settings. Shared Meta and LinkedIn app secrets remain super-administrator-only, and existing `social.settings.manage` access remains supported. A locally configured status does not confirm that an external provider is delivering webhooks.
+Social connector configuration is managed centrally from **Integration & API Management → Connector settings → Lead Capture**. The **Lead capture connectors** tab of the social workspace opens the central integration area; choose a provider card to open its configuration dialog. Roles can be granted separate Lead Capture view and manage permissions from **Administration → Roles and Permissions**. View access does not permit changing connection settings. Shared Meta and LinkedIn app secrets remain super-administrator-only, and existing `social.settings.manage` access remains supported. A locally configured status does not confirm that an external provider is delivering webhooks.
 
 ### Configure Facebook Lead Ads
 

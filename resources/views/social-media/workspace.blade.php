@@ -3,7 +3,7 @@
     $platforms = ['facebook'=>'Facebook','instagram'=>'Instagram','linkedin'=>'LinkedIn','x'=>'X','tiktok'=>'TikTok','youtube'=>'YouTube','other'=>'Other'];
     $kinds = ['conversation'=>'Conversation','comment'=>'Comment','mention'=>'Mention'];
     $sectionRoutes = [
-        'Social Media Dashboard'=>'social.dashboard','Connected Accounts'=>'social.accounts','Unified Social Inbox'=>'social.inbox','Posts & Publishing'=>'social.posts','Content Calendar'=>'social.calendar','Comments & Engagement'=>'social.engagement','Social Leads'=>'social.leads','Campaign Management'=>'social.campaigns','Content Library'=>'social.assets','Social Listening'=>'social.listening','Team Assignments'=>'social.assignments','Approval Workflows'=>'social.approvals','Social Analytics'=>'social.analytics','Automation Rules'=>'social.automation','Social Media Settings'=>'social.settings',
+        'Social Media Dashboard'=>'social.dashboard','Connected Accounts'=>'social.accounts','Unified Social Inbox'=>'social.inbox','Posts & Publishing'=>'social.posts','Content Calendar'=>'social.calendar','Comments & Engagement'=>'social.engagement','Social Leads'=>'social.leads','Campaign Management'=>'social.campaigns','Content Library'=>'social.assets','Social Listening'=>'social.listening','Team Assignments'=>'social.assignments','Approval Workflows'=>'social.approvals','Social Analytics'=>'social.analytics','Automation Rules'=>'social.automation','Lead capture connectors'=>'social.settings',
     ];
 @endphp
 <div class="page-heading">
@@ -15,7 +15,7 @@
 
 <div class="card mb-5 border-l-4 border-amber-400 bg-amber-50">
     <strong>Social publishing and inbox synchronization are not connected.</strong>
-    <p class="muted">Account profiles are planning records, posts are not published, inbox replies are private notes, and analytics use locally captured records only. Inbound leads may be connected separately in Social Media Settings.</p>
+    <p class="muted">Account profiles are planning records, posts are not published, inbox replies are private notes, and analytics use locally captured records only. Inbound lead capture is configured in Integration &amp; API Management → Connector settings → Lead Capture.</p>
 </div>
 
 @if($section === 'Social Media Dashboard')

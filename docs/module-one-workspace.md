@@ -36,6 +36,14 @@ The bell shows the unread count. The notification page lists personal notices wi
 
 Users can update their own display name and phone number. Email and authentication credentials remain managed through the administrator and account security flows. The page links to password/MFA security and notification preferences.
 
+## Legal pages
+
+Two public documents are published outside the signed-in shell: the privacy policy at `/legal/privacy` and the terms of service at `/legal/terms`. They are readable without an account because applicants, landing-page visitors and support-portal users need them before submitting anything. Signed-in users see the same wording inside the workspace, with the sidebar intact; guests receive a standalone page with a brand bar, a link to the other document and a print stylesheet.
+
+Links appear in the sign-in footer, the workspace footer, the top-right account menu and on each page. Neither page is part of the sidebar navigation, so the menu order is unchanged.
+
+The wording is maintained in `docs/legal/privacy-policy.md` and `docs/legal/terms-of-service.md`. The company name and company email from **Module 01 → General settings** are substituted into the contact lines, and the "last updated" date is taken from the file itself. Both files describe the module set that is installed, so update them when a connector, retention rule or permission model changes.
+
 ## Install and operate
 
 The additive migrations add the profile phone field, saved dashboard widget preferences, Workspace task/comment/calendar tables, and external calendar application, account and event-mapping tables. Deploy the code and run `php artisan migrate --force`. Keep the existing `.env` and `APP_KEY`; no new environment variables are required. For calendar reminders and five-minute external sync, configure the standard Laravel scheduler cron entry (`* * * * * php /path/to/artisan schedule:run`).

@@ -4,15 +4,31 @@
 
 ## Access
 
-Open Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
+The module appears in the sidebar as **Marketing & Digital Analytics**, with **Marketing Dashboard** and **Website & App Analytics**. Connector configuration is not part of this menu: every connector and API integration setting stays in **Integration & API Management** (see Module 21). The dashboard is the same campaign workspace previously reached from Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
 
 - `marketing.manage` — create campaigns and update status, owner, and actual spend.
 - `marketing.tasks.manage` — add, complete, or reopen campaign tasks.
 - `marketing.landing_pages.manage` — create draft or published landing pages.
 - `marketing.affiliates.manage` — register referral partners and approved commission rates.
 - `marketing.consent.manage` — record or withdraw contact preferences and view destination details.
+- `marketing.analytics.view` — see the read-only Google Analytics 4 dashboard.
+- `marketing.analytics.manage` — store a new analytics snapshot and edit property mapping and sync frequency.
 
 Grant permissions through Administration → Roles & Permissions. CRM audience filters and attributed lead details also require `leads.view`; results stay within the user's existing lead access scope.
+
+## Website and app analytics (read-only)
+
+**Website & App Analytics** shows the organization's Google Analytics 4 figures. Configuration stays in Module 21: a super administrator saves the shared Google OAuth application and a role with Analytics & Reporting manage access adds the GA4 property IDs and authorizes each Google account. This page never sends ERP data to Google Analytics and never requests visitor-level identifiers; it asks only for aggregate totals, channel groups and daily sessions.
+
+1. Open **Marketing & Digital Analytics → Website & App Analytics**.
+2. Choose **Load latest 28-day figures** to request the report for every connected property, or for the property currently filtered. The request uses the connector's encrypted refresh token.
+3. The stored snapshot shows sessions, active users and key events for the last 28 complete days, the percentage change against the previous 28 days, the daily sessions chart, the channel-group breakdown, and a per-product table.
+4. Map each property to its product name, platform, business owner and technical owner so colleagues select a product instead of a GA4 property ID.
+5. Choose the sync frequency per property: **On demand only**, **Daily (scheduled)** or **Hourly (scheduled)**.
+
+Figures are stored in `google_analytics_snapshots`, one row per property per reporting period, and they replace the earlier flash-only display so a page refresh no longer loses the numbers. The hourly `analytics:sync-google` schedule refreshes only properties marked daily or hourly and skips anything synced within its window; `php artisan analytics:sync-google --connection=<id>` refreshes one property for troubleshooting. A failed request is recorded on the property card and in the integrations log instead of interrupting the other properties.
+
+Every user with `marketing.analytics.view` sees the same organization-level figures. Sessions are summed across properties, so overlapping users are not de-duplicated, Google Analytics processing delays can still change the newest days, and advertising cost, revenue attribution and return on investment need integrations that this module does not include. The connector remains one-way: revoking access in the Google Account ends reporting for that property.
 
 ## Plan and run a campaign
 

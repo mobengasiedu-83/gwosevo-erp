@@ -227,6 +227,8 @@ class IntegrationController extends Controller
             'property_id' => $data['property_id'],
         ]);
 
+        Log::channel('integrations')->info('Google Analytics property added.', ['organization_id' => $org, 'property_id' => $data['property_id'], 'actor_id' => $request->user()->id]);
+
         return back()->with('success', 'Google Analytics property added. Connect its Google account to enable reporting.');
     }
 
@@ -342,7 +344,10 @@ class IntegrationController extends Controller
     public function googleAnalyticsDisconnect(Request $request, int $connectionId)
     {
         $this->authorizeCategory($request, 'analytics');
-        GoogleAnalyticsConnection::query()->where('organization_id', $request->user()->active_organization_id)->findOrFail($connectionId)->delete();
+        $connection = GoogleAnalyticsConnection::query()->where('organization_id', $request->user()->active_organization_id)->findOrFail($connectionId);
+        $connection->delete();
+
+        Log::channel('integrations')->info('Google Analytics property connection removed.', ['organization_id' => $connection->organization_id, 'property_id' => (string) $connection->property_id, 'actor_id' => $request->user()->id]);
 
         return back()->with('success', 'This Google Analytics property connection was removed. Revoke the ERP app in Google Account permissions to revoke provider access as well.');
     }

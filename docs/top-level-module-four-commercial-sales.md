@@ -13,8 +13,7 @@ This top-level module combines the sales pipeline, quotations, commercial pricin
 9. Contracts
 10. Onboarding
 11. Renewals
-12. Campaigns
-13. Reports
+12. Reports
 
 ## Workflows
 
@@ -25,7 +24,7 @@ This top-level module combines the sales pipeline, quotations, commercial pricin
 - **Quotations:** versioned quotes can be submitted for independent approval. Approved quotations can progress to contracts under the existing contract workflow.
 - **Discounts:** a dedicated queue surfaces pending opportunity and quote discount approvals. Existing approval rules remain in force.
 - **Contracts, onboarding and renewals:** contracts retain private signed-document handling and activation requirements. Dedicated queues show contracts with open onboarding actions and active contracts with renewal dates.
-- **Campaigns:** the menu opens the existing campaign planning workspace. Delivery remains subject to its configured integrations and permissions.
+- **Campaigns:** campaign planning now lives in the **Marketing & Digital Analytics** group as **Marketing Dashboard**. Delivery remains subject to its configured integrations and permissions.
 - **Reports:** the existing organization-scoped commercial forecast and export remain available.
 
 ## Permissions and setup

@@ -60,7 +60,8 @@ Tables keep their action buttons compact and scroll sideways when a list is wide
 22. [Troubleshooting](#troubleshooting)
 23. [Administrator setup checklist](#administrator-setup-checklist)
 24. [Glossary](#glossary)
-25. [Technical and commissioning notes](#technical-and-commissioning-notes)
+25. [Privacy policy and terms of service](#privacy-policy-and-terms-of-service)
+26. [Technical and commissioning notes](#technical-and-commissioning-notes)
 
 
 ## Getting started and navigation
@@ -76,17 +77,19 @@ Mandatory authenticator enrollment and Microsoft sign-in are currently disabled 
 
 New staff normally receive an email invitation. Open that link, enter and confirm a new password, and submit the form. Invitations expire after 48 hours and can be used once. Ask an administrator to resend an expired invitation. Use **Forgot password** on the login screen to request a password-reset link; the response intentionally does not reveal whether an email address exists.
 
+The sign-in footer links to the [privacy policy](#privacy-policy-and-terms-of-service) and [terms of service](#privacy-policy-and-terms-of-service), so anyone can read both before accepting an invitation or signing in.
+
 ### Use the workspace
 
 - **Overview** is the dashboard. It opens with your greeting and your own task, approval, calendar and notification totals, followed by module panels, quick actions and recent activity. Lead totals, pipeline, follow-ups and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
-- The dark sidebar groups pages under Workspace, CRM & Customer Management, Social Media Management, Commercial & Sales, Customer Experience, Human Resources, Operations & Projects, Procurement & Assets, Finance and Knowledge & Intelligence. **Integration & API Management** sits directly above **Administration**; status, connector setup, registry, API tokens and health history each open on a separate page, with links shown according to your permissions.
+- The dark sidebar groups pages under Workspace, CRM & Customer Management, Marketing & Digital Analytics, Social Media Management, Commercial & Sales, Customer Experience, Human Resources, Operations & Projects, Procurement & Assets, Finance and Knowledge & Intelligence. **Marketing & Digital Analytics** holds the campaign workspace and the read-only **Website & App Analytics** dashboard. **Integration & API Management** sits directly above **Administration** and is the only place connector and API integration settings live: status, connector setup, registry, API tokens and health history each open on a separate page, with links shown according to your permissions.
 - Click a group heading to expand it. Other groups collapse automatically; the current section opens on page load.
 - On desktop, use the top-left menu button to switch between the full sidebar and the icon rail. The browser remembers that preference. Hover over a compact icon to see its label.
 - On mobile, use the menu button to open navigation. Close it with the close button, the overlay or Escape.
 - Press **Ctrl K** or **Cmd K**, or choose **Quick navigation**, then type a page name. Use arrow keys and Enter to choose a result; Escape closes the dialog.
 - Colored tabs open related sections. The selected tab is highlighted. Animations follow your operating system's reduced-motion preference.
 - When an active-organization selector appears, choose the organization and click **Switch** before entering records for it. Organization membership is required; switching does not grant additional access.
-- Use the top-right account menu for **My security** and **Sign out**. Sign out when leaving a shared workstation. Direct visits to `/logout` are also supported for bookmarked sign-out links and sign the user out before opening the login page.
+- Use the top-right account menu for **My security**, **Privacy policy**, **Terms of service** and **Sign out**. The same two legal links sit in the workspace footer. Sign out when leaving a shared workstation. Direct visits to `/logout` are also supported for bookmarked sign-out links and sign the user out before opening the login page.
 
 ### Save, search and confirm
 
@@ -398,7 +401,7 @@ The CRM and Customer Management top-level menu now brings these lead workflows t
 
 **Status:** Installed. Open Commercial → **CRM leads**. All lead lists, reports, imports, duplicate candidates and actions use your active organization and record-access scope.
 
-Facebook Lead Ads submissions can be imported automatically after an Administrator configures the Meta app and an authorized user connects a Page to its ERP organization. Google Ads Lead Form submissions can be imported through a configured Google webhook, and WhatsApp Business creates one CRM lead on a contact's first inbound message for each mapped number. LinkedIn Lead Sync and Snapchat Lead Ads can also create CRM leads after their provider credentials and webhook subscriptions are configured. Open **Administration → Integration & API Management → Connector settings** and select a connector card to open its setup dialog. Connectors are grouped into Lead Capture, CRM Import, Analytics & Reporting, and Platform & API; administrators can grant role-specific view and manage permissions under **Administration → Roles and Permissions**. Shared app credentials remain super-administrator-only. The **Social Media Settings** link now opens Connector settings directly. Provider setup, HTTPS requirements, and limitations are described in the [Social Media Management guide](../module-three-social-media.md). None of these imports automatically grants email or SMS marketing consent.
+Facebook Lead Ads submissions can be imported automatically after an Administrator configures the Meta app and an authorized user connects a Page to its ERP organization. Google Ads Lead Form submissions can be imported through a configured Google webhook, and WhatsApp Business creates one CRM lead on a contact's first inbound message for each mapped number. LinkedIn Lead Sync and Snapchat Lead Ads can also create CRM leads after their provider credentials and webhook subscriptions are configured. Open **Administration → Integration & API Management → Connector settings** and select a connector card to open its setup dialog. Connectors are grouped into Lead Capture, CRM Import, Analytics & Reporting, and Platform & API; administrators can grant role-specific view and manage permissions under **Administration → Roles and Permissions**. Shared app credentials remain super-administrator-only. The **Lead capture connectors** tab in Social Media Management opens Connector settings directly. Provider setup, HTTPS requirements, and limitations are described in the [Social Media Management guide](../module-three-social-media.md). None of these imports automatically grants email or SMS marketing consent.
 
 ### Capture a lead
 
@@ -551,7 +554,9 @@ Each message history entry can link to an organization contact or support ticket
 
 ## Module 10 — Marketing campaigns and lead generation
 
-**Status:** Installed locally. Open Commercial → **Marketing campaigns**. The active Administrator/superadmin can view and manage campaigns, tasks, contact preferences, landing pages, and affiliate records. Other roles need `marketing.view` plus the relevant management permissions assigned through Administration → Roles & Permissions.
+**Status:** Installed locally. Open **Marketing & Digital Analytics → Marketing Dashboard**. The active Administrator/superadmin can view and manage campaigns, tasks, contact preferences, landing pages, affiliate records, and website analytics. Other roles need `marketing.view` plus the relevant management permissions assigned through Administration → Roles & Permissions.
+
+Users with `marketing.analytics.view` also see **Website & App Analytics**, which shows read-only Google Analytics 4 figures: sessions, active users and key events for the last 28 complete days with the change against the previous 28 days, a daily sessions chart, channel groups, and a per-product table. Property IDs are mapped to product names, platform and owners, and each property can be set to on-demand, daily or hourly snapshots. Users with `marketing.analytics.manage` store a new snapshot with **Load latest 28-day figures**; the ERP stores only aggregate figures and never sends ERP data to Google Analytics. Configure the GA4 connection itself in Module 21 → Connector settings.
 
 Plan campaigns by objective, channel, owner, dates and budget. Optional CRM audience filters are evaluated within the signed-in user's lead access scope. Open a campaign to activate/pause/complete it, record actual spend, add tasks, and review campaign-attributed leads when you also have `leads.view`.
 
@@ -743,6 +748,19 @@ When escalating, provide the page name, time, active organization, record refere
 | Access review | Evidence-backed recertification of a snapshot of user privileges |
 | Sequence | Rules used to allocate unique references for supported records |
 | Audit | Recorded actor/action and available before/after evidence |
+
+## Privacy policy and terms of service
+
+Two legal documents are published with the application and are readable without signing in:
+
+- **Privacy policy** — `/legal/privacy`. Covers what the workspace records about staff, candidates, customers and visitors, why it is used, cookies and sessions, who can see a record, service providers, retention, security, your rights and the contact route.
+- **Terms of service** — `/legal/terms`. Covers account and invitation rules, acceptable use, organization data ownership, integrations, availability, security responsibilities, intellectual property, suspension, liability, governing law and how changes are announced.
+
+Both pages have a sticky "On this page" contents list, a link to the other document, and a print stylesheet that strips the shell so the page can be filed or attached to a contract. Links to both appear in the sign-in footer, the workspace footer, the top-right account menu and on each other.
+
+Administrators keep the wording accurate through the settings the pages read live: **Module 01 → General settings → Company name** and **Company email**. The company name fills every `{{company}}` placeholder; the company email fills `{{contact}}`. When no company email is set, the pages tell readers to contact their organization administrator instead, so do not leave it blank on a live system. The "Last updated" date comes from the maintained file rather than a manual edit.
+
+The wording lives in `docs/legal/privacy-policy.md` and `docs/legal/terms-of-service.md`, rendered by the application. Review both when a module, connector, retention rule, permission model or hosting arrangement changes, and ask the organization's legal adviser to confirm jurisdiction-specific wording — the supplied text describes how the software behaves and does not replace legal review. Do not add credentials, API keys or personal records to these files.
 
 ## Technical and commissioning notes
 

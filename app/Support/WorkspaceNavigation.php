@@ -57,8 +57,14 @@ class WorkspaceNavigation
         if (app(Modules::class)->enabled('commercial') && $user->can('commercial.discounts.view')) {
             $groups['Commercial & Sales'][] = ['label' => 'Discounts', 'route' => 'commercial.discounts', 'match' => 'commercial.discounts', 'icon' => 'check'];
         }
-        if (app(Modules::class)->enabled('marketing') && $user->can('marketing.view')) {
-            $groups['Commercial & Sales'][] = ['label' => 'Campaigns', 'route' => 'commercial.campaigns', 'match' => 'commercial.campaigns', 'icon' => 'chart'];
+        if (app(Modules::class)->enabled('marketing') && ($user->can('marketing.view') || $user->can('marketing.analytics.view'))) {
+            $groups['Marketing & Digital Analytics'] = [];
+            if ($user->can('marketing.view')) {
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Marketing Dashboard', 'route' => 'marketing.index', 'match' => 'marketing.index', 'icon' => 'grid'];
+            }
+            if ($user->can('marketing.analytics.view')) {
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.*', 'icon' => 'chart'];
+            }
         }
         if (app(Modules::class)->enabled('sales') && $user->can('opportunities.reports.view')) {
             $groups['Commercial & Sales'][] = ['label' => 'Commercial Reports', 'route' => 'opportunities.reports', 'match' => 'opportunities.reports', 'icon' => 'chart'];
@@ -79,7 +85,6 @@ class WorkspaceNavigation
                 ['label' => 'Approval Workflows', 'route' => 'social.approvals', 'match' => 'social.approvals', 'icon' => 'check'],
                 ['label' => 'Social Analytics', 'route' => 'social.analytics', 'match' => 'social.analytics', 'icon' => 'chart'],
                 ['label' => 'Automation Rules', 'route' => 'social.automation', 'match' => 'social.automation', 'icon' => 'settings'],
-                ...((! app(Modules::class)->enabled('integrations') && $user->can('social.settings.manage')) ? [['label' => 'Social Media Settings', 'route' => 'social.settings', 'match' => 'social.settings', 'icon' => 'settings']] : []),
             ];
         }
         if (app(Modules::class)->enabled('hr') && $user->can('hr.view')) {
@@ -307,7 +312,7 @@ class WorkspaceNavigation
             }
         }
 
-        $order = ['Workspace', 'CRM & Customer Management', 'Social Media Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Integration & API Management', 'Administration'];
+        $order = ['Workspace', 'CRM & Customer Management', 'Marketing & Digital Analytics', 'Social Media Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Integration & API Management', 'Administration'];
         $orderedGroups = [];
 
         foreach ($order as $group) {

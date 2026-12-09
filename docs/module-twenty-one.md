@@ -4,6 +4,8 @@
 
 Open the standalone **Integration & API Management** sidebar group. Each submenu item opens its own page: **Status overview**, **Connector settings**, **Integration registry**, **API tokens**, or **Health history**. Registry, token and health links appear only when permitted. Connector cards are grouped into **Lead Capture**, **CRM Import**, **Analytics & Reporting**, and **Platform & API**; open **Connector settings** to configure them. Each category has separate view and manage permissions that can be assigned to roles in **Administration → Roles and Permissions**.
 
+This group is the single home for connector and API integration settings. Other module menus, including Marketing & Digital Analytics, do not repeat connector or API configuration links; they show their own data pages and point here, or to the specific card page, when configuration is missing.
+
 View access shows connector status and saved connection identifiers; manage access allows the role to connect or remove accounts. Users with explicit category permissions see only their granted categories. Existing global `integrations.view` and `integrations.manage` grants remain compatible. Shared provider OAuth/app secrets remain super-administrator-only, and HubSpot imports additionally require `leads.create`. The Administrator role receives all new permissions after running the additive identity seeder.
 
 Organization-scoped connectors support multiple accounts/properties/forms, with no application-defined connection cap. Provider quotas and limits still apply.
@@ -35,7 +37,9 @@ For secret rotation, issue a replacement credential with the provider, update it
 
 Only a super administrator can save the shared Google OAuth client ID and secret in the **Google Analytics 4** card on **Connector settings**. Register the displayed callback URI in Google Cloud, enable the Google Analytics Data API, and request only the `analytics.readonly` scope. A role with Analytics & Reporting manage access can add multiple GA4 property IDs and connect the Google accounts that can access them. A role with view access can request read-only reports for connected properties.
 
-Choose **Load 28-day report** for a read-only channel report covering the last 28 complete days. It shows sessions, active users and conversions. The ERP stores the encrypted refresh token, not Google account credentials. Disconnecting removes the ERP's local token; also revoke the app in Google Account permissions to revoke provider access.
+Choose **Load 28-day report** for a read-only channel report covering the last 28 complete days. It shows sessions, active users and conversions. The ERP stores the encrypted refresh token, not Google account credentials. Disconnecting removes the ERP's local token; also revoke the app in Google Account permissions to revoke provider access. Adding a property and removing a connection are written to the integrations log with the organization, property ID and actor.
+
+The connector is the configuration surface. Day-to-day viewing happens in Marketing & Digital Analytics → **Website & App Analytics**, described in Module 10. That page requests the same read-only report and stores the aggregate result in `google_analytics_snapshots`; the hourly `analytics:sync-google` schedule refreshes only the properties whose mapping is set to hourly or daily. No ERP data is ever sent to Google Analytics.
 
 ## HubSpot contact import
 
@@ -68,7 +72,7 @@ The Microsoft/Bing Webmaster reporting connector is deferred. Microsoft document
 
 ## Social lead connector setup
 
-Configure Facebook Lead Ads, Google Ads Lead Forms, WhatsApp Business, LinkedIn Lead Gen Forms, and Snapchat Lead Ads from their cards on **Connector settings**. Each card opens its connector dialog and shows only the controls allowed by your role. Social Media Settings now routes directly to **Connector settings**. The Social Media Manager role receives Lead Capture view/manage access. Shared Meta and LinkedIn app secrets remain super-administrator-only.
+Configure Facebook Lead Ads, Google Ads Lead Forms, WhatsApp Business, LinkedIn Lead Gen Forms, and Snapchat Lead Ads from their cards on **Connector settings**. Each card opens its connector dialog and shows only the controls allowed by your role. The **Lead capture connectors** tab in Social Media Management routes directly to **Connector settings**. The Social Media Manager role receives Lead Capture view/manage access. Shared Meta and LinkedIn app secrets remain super-administrator-only.
 
 ## Connectivity checks
 

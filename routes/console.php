@@ -9,6 +9,7 @@ use App\Console\Commands\SendLeadFollowUpAlerts;
 use App\Console\Commands\CaptureOpportunityForecast;
 use App\Console\Commands\SendOpportunityActionAlerts;
 use App\Console\Commands\SendContractRenewalAlerts;
+use App\Console\Commands\SyncGoogleAnalytics;
 use App\Models\AccessReview;
 use App\Models\CalendarSyncConnection;
 use App\Models\PbxConnection;
@@ -282,6 +283,7 @@ Schedule::command(CaptureOpportunityForecast::class)->weeklyOn(1, '07:00')->with
 Schedule::command(SendOpportunityActionAlerts::class)->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command(SendContractRenewalAlerts::class)->daily()->withoutOverlapping();
 Schedule::command('vitalpbx:sync-calls')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command(SyncGoogleAnalytics::class)->hourly()->withoutOverlapping();
 
 Artisan::command('finance:generate-recurring', function (FinanceService $finance) {
     $count = $finance->generateRecurringInvoices();
