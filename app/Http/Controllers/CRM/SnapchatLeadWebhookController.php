@@ -23,6 +23,7 @@ class SnapchatLeadWebhookController extends Controller
         abort_unless($modules->enabled('crm') && $modules->enabled('social_media'), 404);
 
         $settings = SnapchatLeadSettings::query()->where('webhook_id', $webhookId)->firstOrFail();
+        abort_unless($settings->is_active, 503, 'This Snapchat lead form connection is disabled in Integration & API Management.');
         abort_unless(filled($settings->integration_id) && filled($settings->webhook_secret), 503, 'Snapchat webhook integration is not configured.');
 
         $timestamp = $request->header('t');

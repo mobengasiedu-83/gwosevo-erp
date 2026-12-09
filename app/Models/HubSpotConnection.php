@@ -10,6 +10,7 @@ class HubSpotConnection extends Model
 
     protected $fillable = [
         'organization_id',
+        'is_active',
         'portal_id',
         'refresh_token',
         'next_after',
@@ -23,6 +24,7 @@ class HubSpotConnection extends Model
     protected function casts(): array
     {
         return [
+            'is_active' => 'boolean',
             'refresh_token' => 'encrypted',
             'import_complete' => 'boolean',
             'last_imported_at' => 'datetime',

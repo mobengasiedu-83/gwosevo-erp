@@ -9,6 +9,7 @@ class GoogleAdsLeadSettings extends Model
 {
     protected $fillable = [
         'organization_id',
+        'is_active',
         'name',
         'webhook_id',
         'webhook_key',
@@ -20,7 +21,7 @@ class GoogleAdsLeadSettings extends Model
 
     protected function casts(): array
     {
-        return ['webhook_key' => 'encrypted'];
+        return ['is_active' => 'boolean', 'webhook_key' => 'encrypted'];
     }
 
     public function organization(): BelongsTo

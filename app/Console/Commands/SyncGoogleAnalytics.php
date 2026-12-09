@@ -33,6 +33,7 @@ class SyncGoogleAnalytics extends Command
 
         $connections = GoogleAnalyticsConnection::query()
             ->whereNotNull('refresh_token')
+            ->where('is_active', true)
             ->when($this->option('connection'), fn ($query) => $query->whereKey((int) $this->option('connection')))
             ->when(! $this->option('force') && ! $this->option('connection'), fn ($query) => $query->whereIn('sync_frequency', ['hourly', 'daily']))
             ->orderBy('organization_id')

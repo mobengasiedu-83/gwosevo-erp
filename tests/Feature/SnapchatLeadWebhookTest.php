@@ -88,6 +88,19 @@ class SnapchatLeadWebhookTest extends TestCase
         $this->assertDatabaseCount('leads', 0);
     }
 
+    public function test_a_disabled_snapchat_connection_rejects_new_leads_and_keeps_its_configuration(): void
+    {
+        $this->settings->forceFill(['is_active' => false])->save();
+
+        $this->signedPost($this->leadPayload())->assertStatus(503);
+        $this->assertDatabaseCount('leads', 0);
+        $this->assertDatabaseHas('snapchat_lead_settings', ['id' => $this->settings->id, 'is_active' => false]);
+
+        $this->settings->forceFill(['is_active' => true])->save();
+        $this->signedPost($this->leadPayload())->assertOk();
+        $this->assertSame(1, Lead::query()->where('source', 'snapchat')->count());
+    }
+
     private function signedPost(array $payload)
     {
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

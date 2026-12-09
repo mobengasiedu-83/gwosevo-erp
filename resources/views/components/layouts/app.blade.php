@@ -74,6 +74,8 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 @endif
 @if(session('success'))<div class="notice success" role="status"><x-ui.icon name="check" /><span>{{ session('success') }}</span><button class="icon-button" data-dismiss-notice aria-label="Dismiss notification"><x-ui.icon name="close" /></button></div>
 @endif
+@if(session('warning'))<div class="notice" role="status"><span>{{ session('warning') }}</span><button class="icon-button" data-dismiss-notice aria-label="Dismiss notification"><x-ui.icon name="close" /></button></div>
+@endif
 @if($errors->any())<div class="notice error" role="alert"><div><strong>Please check the following</strong><ul>
 @foreach($errors->all() as $error)<li>{{ $error }}</li>
 @endforeach</ul></div></div>

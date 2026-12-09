@@ -36,8 +36,10 @@ class DigitalAnalyticsController extends Controller
             ->where('organization_id', $org)
             ->orderBy('property_id')
             ->get();
-        $selected = $connections->firstWhere('id', (int) $request->query('connection'));
-        $scoped = $selected ? collect([$selected]) : $connections;
+        $activeConnections = $connections->where('is_active', true)->values();
+        $selected = $connections->first(fn (GoogleAnalyticsConnection $connection) => $connection->is_active
+            && $connection->id === (int) $request->query('connection'));
+        $scoped = $selected ? collect([$selected]) : $activeConnections;
 
         $snapshots = GoogleAnalyticsSnapshot::query()
             ->where('organization_id', $org)
@@ -70,11 +72,15 @@ class DigitalAnalyticsController extends Controller
 
         $connectionId = null;
         if (filled($data['connection'] ?? null)) {
-            $connectionId = GoogleAnalyticsConnection::query()
+            $connection = GoogleAnalyticsConnection::query()
                 ->where('organization_id', $org)
                 ->whereKey((int) $data['connection'])
-                ->value('id');
-            abort_unless($connectionId, 404);
+                ->first();
+            abort_unless($connection, 404);
+            if (! $connection->is_active) {
+                return back()->withErrors(['analytics' => 'This GA4 property connection is disabled. Enable it in Integration & API Management → Connector settings before loading new figures.']);
+            }
+            $connectionId = $connection->id;
         }
 
         try {

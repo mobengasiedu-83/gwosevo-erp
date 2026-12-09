@@ -18,6 +18,7 @@ class GoogleAdsLeadWebhookController extends Controller
         abort_unless($modules->enabled('crm') && $modules->enabled('social_media'), 404);
 
         $settings = GoogleAdsLeadSettings::query()->where('webhook_id', $webhookId)->firstOrFail();
+        abort_unless($settings->is_active, 503, 'This Google Ads lead-form connection is disabled in Integration & API Management.');
         $payload = $request->json()->all();
         $googleKey = $payload['google_key'] ?? null;
         abort_unless(is_string($googleKey) && hash_equals($settings->webhook_key, $googleKey), 403, 'Invalid Google Ads webhook key.');

@@ -78,6 +78,24 @@ class WhatsAppLeadWebhookTest extends TestCase
         $this->assertDatabaseCount('leads', 0);
     }
 
+    public function test_a_disabled_whatsapp_number_is_acknowledged_without_creating_a_lead(): void
+    {
+        WhatsAppBusinessNumber::query()->where('phone_number_id', '106540352242922')->firstOrFail()
+            ->forceFill(['is_active' => false])->save();
+
+        $this->signedPost($this->payload())->assertOk()->assertJson(['received' => true]);
+        $this->assertDatabaseCount('leads', 0);
+        $this->assertDatabaseHas('whatsapp_business_numbers', [
+            'phone_number_id' => '106540352242922',
+            'is_active' => false,
+        ]);
+
+        WhatsAppBusinessNumber::query()->where('phone_number_id', '106540352242922')->firstOrFail()
+            ->forceFill(['is_active' => true])->save();
+        $this->signedPost($this->payload())->assertOk();
+        $this->assertSame(1, Lead::query()->where('source', 'whatsapp')->count());
+    }
+
     private function signedPost(array $payload)
     {
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

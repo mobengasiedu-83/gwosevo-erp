@@ -279,4 +279,70 @@ class SocialLeadProviderSettingsTest extends TestCase
         $this->assertDatabaseMissing('snapchat_lead_settings', ['id' => $snapchatOne->id]);
         $this->assertDatabaseHas('snapchat_lead_settings', ['id' => $snapchatTwo->id]);
     }
+
+    public function test_lead_capture_connections_can_be_disabled_and_reenabled_without_deleting_them(): void
+    {
+        $googleAds = GoogleAdsLeadSettings::create([
+            'organization_id' => $this->organization->id,
+            'name' => 'Spring Campaign',
+            'webhook_id' => '0f5f5ee4-6a63-4a0e-9f47-9d5f2f5f0b11',
+            'webhook_key' => 'google-ads-key-one',
+        ]);
+        $snapchat = SnapchatLeadSettings::create([
+            'organization_id' => $this->organization->id,
+            'access_token' => 'snapchat-access-token-test',
+            'ad_account_id' => 'account-123',
+            'form_id' => 'form-456',
+            'form_name' => 'GWO Lead Form',
+            'webhook_id' => '94c6d6bd-5938-46a2-88fa-e37df4e00131',
+        ]);
+        $googleAdsStatus = route('integrations.connections.status', ['provider' => 'google_ads_lead_forms', 'connectionId' => $googleAds->id]);
+        $snapchatStatus = route('integrations.connections.status', ['provider' => 'snapchat_lead_ads', 'connectionId' => $snapchat->id]);
+
+        $this->actingAsVerified($this->socialManager)->put($googleAdsStatus)->assertRedirect();
+        $this->actingAsVerified($this->socialManager)->put($snapchatStatus)->assertRedirect();
+
+        $this->assertFalse($googleAds->fresh()->is_active);
+        $this->assertFalse($snapchat->fresh()->is_active);
+        $this->assertDatabaseHas('google_ads_lead_settings', ['id' => $googleAds->id, 'name' => 'Spring Campaign']);
+        $this->assertDatabaseHas('snapchat_lead_settings', ['id' => $snapchat->id, 'form_id' => 'form-456']);
+        $this->assertSame('google-ads-key-one', $googleAds->fresh()->webhook_key);
+
+        $this->actingAsVerified($this->socialManager)
+            ->get(route('integrations.sections', ['section' => 'connectors']))
+            ->assertOk()
+            ->assertSee('Spring Campaign')
+            ->assertSee('Disabled')
+            ->assertSee('Enable connection');
+
+        $this->actingAsVerified($this->socialManager)->put($googleAdsStatus)->assertRedirect();
+        $this->actingAsVerified($this->socialManager)->put($snapchatStatus)->assertRedirect();
+
+        $this->assertTrue($googleAds->fresh()->is_active);
+        $this->assertTrue($snapchat->fresh()->is_active);
+    }
+
+    public function test_roles_without_manage_access_cannot_disable_a_lead_capture_connection(): void
+    {
+        $googleAds = GoogleAdsLeadSettings::create([
+            'organization_id' => $this->organization->id,
+            'name' => 'Autumn Campaign',
+            'webhook_id' => '2a7f5ee4-6a63-4a0e-9f47-9d5f2f5f0b22',
+            'webhook_key' => 'google-ads-key-two',
+        ]);
+        $viewerRole = Role::create(['name' => 'Integration Viewer', 'guard_name' => 'web']);
+        $viewerRole->givePermissionTo('integrations.view');
+        $viewer = User::factory()->create([
+            'status' => 'active',
+            'active_organization_id' => $this->organization->id,
+        ]);
+        $viewer->organizations()->attach($this->organization->id, ['scope' => 'organization']);
+        $viewer->assignRole($viewerRole);
+
+        $this->actingAsVerified($viewer)
+            ->put(route('integrations.connections.status', ['provider' => 'google_ads_lead_forms', 'connectionId' => $googleAds->id]))
+            ->assertForbidden();
+
+        $this->assertTrue($googleAds->fresh()->is_active);
+    }
 }

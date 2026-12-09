@@ -24,9 +24,14 @@
 @if($provider['key'] === 'linkedin_lead_gen' && $canViewSocial)<button type="button" class="workspace-action" data-connector-open="linkedin-connector-dialog" aria-haspopup="dialog">{{ $canConfigureSocial ? 'Configure LinkedIn' : 'View LinkedIn' }}</button>@endif
 @if($provider['key'] === 'snapchat_lead_ads' && $canViewSocial)<button type="button" class="workspace-action" data-connector-open="snapchat-connector-dialog" aria-haspopup="dialog">{{ $canConfigureSocial ? 'Configure Snapchat' : 'View Snapchat' }}</button>@endif
 @if($provider['key'] === 'google_analytics' && $canViewAnalytics)<button type="button" class="workspace-action" data-connector-open="google-analytics-dialog">{{ $canManageAnalytics ? 'Configure Google Analytics' : 'View Google Analytics' }}</button>@endif
+@if($provider['key'] === 'google_search_console' && $canViewAnalytics)<button type="button" class="workspace-action" data-connector-open="google-search-console-dialog">{{ $canManageAnalytics ? 'Configure Search Console' : 'View Search Console' }}</button>@endif
 @if($provider['key'] === 'hubspot' && $canViewHubSpot)<button type="button" class="workspace-action" data-connector-open="hubspot-dialog">{{ $canManageHubSpot ? 'Configure HubSpot' : 'View HubSpot' }}</button>@endif
 @if(in_array($provider['key'], ['google_calendar', 'microsoft_calendar'], true) && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="calendar-sync-dialog">Calendar sync setup</button>@endif
 @if($provider['key'] === 'sharepoint' && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="sharepoint-app-dialog">Configure SharePoint</button>@endif
+@if($provider['category'] === 'seo_insights' && $canViewSeoInsights)<button type="button" class="workspace-action" data-connector-open="seo-insights-dialog" aria-haspopup="dialog">{{ $canManageSeoInsights ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
+@if($provider['category'] === 'advertising' && $canViewAdvertising)<button type="button" class="workspace-action" data-connector-open="advertising-dialog" aria-haspopup="dialog">{{ $canManageAdvertising ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
+@if($provider['category'] === 'analytics' && isset($marketingPlatformCatalog[$provider['key']]) && $canViewAnalytics)<button type="button" class="workspace-action" data-connector-open="analytics-platforms-dialog" aria-haspopup="dialog">{{ $canManageAnalytics ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
+@if($provider['category'] === 'social_analytics' && isset($marketingPlatformCatalog[$provider['key']]) && $canViewSocialAnalytics)<button type="button" class="workspace-action" data-connector-open="social-analytics-dialog" aria-haspopup="dialog">{{ $canManageSocialAnalytics ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
 </div>
 </div>
 @endif
@@ -116,19 +121,90 @@
             <div class="mt-4 space-y-3">
             @forelse($googleAnalyticsConnections as $connection)
                 <article class="rounded-xl border border-slate-200 p-4">
-                    <p class="font-semibold">GA4 Property {{ $connection->property_id }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold">GA4 Property {{ $connection->property_id }}</p>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $connection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $connection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                    </div>
                     <p class="mt-1 text-sm text-slate-600">{{ filled($connection->refresh_token) ? 'Connected' : 'Not connected' }} · Last report: {{ $connection->last_reported_at?->format('Y-m-d H:i') ?: 'not run yet' }}</p>
-                    @if(filled($connection->refresh_token))
+                    @if(! $connection->is_active)
+                    <p class="mt-3 text-sm text-slate-600">Reports and scheduled syncs are paused while this connection is disabled. Its Google account link, property mapping and stored figures are kept.</p>
+                    @elseif(filled($connection->refresh_token))
                     <form method="POST" action="{{ route('integrations.google-analytics.report', $connection->id) }}" class="mt-3">@csrf<button class="workspace-action workspace-action--primary">Load 28-day report</button></form>
                     @elseif($canManageAnalytics && $googleAnalyticsAppSettings?->client_id && $googleAnalyticsAppSettings?->client_secret)
                     <form method="POST" action="{{ route('integrations.google-analytics.connect') }}" class="mt-3">@csrf<input type="hidden" name="connection_id" value="{{ $connection->id }}"><button class="workspace-action workspace-action--primary">Connect Google account</button></form>
                     @endif
                     @if($canManageAnalytics)
-                    <form method="POST" action="{{ route('integrations.google-analytics.disconnect', $connection->id) }}" class="mt-3" data-confirm="Remove this Google Analytics property connection? Revoke the ERP app in Google Account permissions to revoke provider access as well.">@csrf @method('DELETE')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <form method="POST" action="{{ route('integrations.connections.status', ['provider' => 'google_analytics', 'connectionId' => $connection->id]) }}" @if($connection->is_active) data-confirm="Disable this Google Analytics property connection? Stored figures are kept, but new reports and scheduled syncs pause until it is enabled again." @endif>@csrf @method('PUT')<button class="text-sm font-medium {{ $connection->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $connection->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                        <form method="POST" action="{{ route('integrations.google-analytics.disconnect', $connection->id) }}" data-confirm="Permanently remove this Google Analytics property connection? Use Disable to pause reporting without deleting the connection. Revoke the ERP app in Google Account permissions to revoke provider access as well.">@csrf @method('DELETE')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                    </div>
                     @endif
                 </article>
             @empty
                 <p class="text-sm text-slate-600">No Google Analytics properties are connected to this organization.</p>
+            @endforelse
+            </div>
+        </div>
+    </div>
+</dialog>
+@endif
+
+@if($section === 'connectors' && $canViewAnalytics)
+<dialog id="google-search-console-dialog" class="connector-dialog" data-connector-dialog aria-labelledby="google-search-console-dialog-title">
+    <div class="connector-dialog-panel">
+        <header class="connector-dialog-header"><div><span class="connector-dialog-eyebrow">Read-only search performance</span><h2 id="google-search-console-dialog-title">Google Search Console</h2><p>Verify exact Search Console properties so this organization can read their search performance. Sitemaps and URL inspection are never modified.</p></div><button type="button" class="connector-dialog-close workspace-action" data-connector-close aria-label="Close Google Search Console settings">Close</button></header>
+        <div class="connector-dialog-body">
+            <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                Search Console reuses the shared Google OAuth application from the Google Analytics 4 connector.
+                @if(filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret))
+                Enable the Google Search Console API in that same Google Cloud project, register this exact callback URI, and grant only the read-only <code>webmasters.readonly</code> scope:
+                @else
+                A super administrator must first save the shared Google OAuth client ID and secret in the Google Analytics 4 connector, then register this exact callback URI in that Google Cloud project and grant only the read-only <code>webmasters.readonly</code> scope:
+                @endif
+                <code class="mt-2 block break-all rounded bg-white p-2 text-xs">{{ route('integrations.google-search-console.callback') }}</code>
+            </p>
+
+            @if($canManageAnalytics)
+            <form method="POST" action="{{ route('integrations.google-search-console.site.store') }}" class="mt-4 grid gap-3 rounded-xl border border-slate-200 p-4">@csrf @method('PUT')
+                <h3 class="font-semibold">Add a Search Console property</h3>
+                <label class="text-sm">Exact property identifier<input name="site_url" required maxlength="255" class="mt-1 w-full rounded-lg border-slate-300" placeholder="sc-domain:example.com"></label>
+                <p class="text-xs text-slate-500">Domain properties use <code>sc-domain:example.com</code>. URL-prefix properties use the full URL exactly as Search Console lists it, including the protocol and any trailing slash.</p>
+                <label class="text-sm">Product label (optional)<input name="product_name" maxlength="120" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Corporate website"></label>
+                <button class="workspace-action">Add property</button>
+            </form>
+            @endif
+
+            <div class="mt-4 space-y-3">
+            @forelse($googleSearchConsoleSites as $site)
+                <article class="rounded-xl border border-slate-200 p-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold break-all">{{ $site->site_url }}</p>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $site->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $site->is_active ? 'Enabled' : 'Disabled' }}</span>
+                    </div>
+                    <p class="mt-1 text-sm text-slate-600">{{ filled($site->product_name) ? $site->product_name.' · ' : '' }}{{ filled($site->refresh_token) ? 'Google account connected' : 'Not connected' }}</p>
+                    @if(filled($site->last_error))
+                    <p class="mt-2 text-sm text-rose-700">Access could not be verified: {{ $site->last_error }}</p>
+                    @elseif($site->last_checked_at)
+                    <p class="mt-2 text-sm text-emerald-700">Access verified {{ $site->last_checked_at->format('Y-m-d H:i') }}</p>
+                    @else
+                    <p class="mt-2 text-sm text-slate-500">Access has not been verified yet.</p>
+                    @endif
+                    @if(! $site->is_active)
+                    <p class="mt-3 text-sm text-slate-600">Access verification and search reads are paused while this property is disabled. Its Google account link, property mapping and verification history are kept.</p>
+                    @elseif(filled($site->refresh_token))
+                    <form method="POST" action="{{ route('integrations.google-search-console.verify', $site->id) }}" class="mt-3">@csrf<button class="workspace-action workspace-action--primary">Verify site access</button></form>
+                    @elseif($canManageAnalytics && filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret))
+                    <form method="POST" action="{{ route('integrations.google-search-console.connect') }}" class="mt-3">@csrf<input type="hidden" name="site_id" value="{{ $site->id }}"><button class="workspace-action workspace-action--primary">Connect Google account</button></form>
+                    @endif
+                    @if($canManageAnalytics)
+                    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <form method="POST" action="{{ route('integrations.connections.status', ['provider' => 'google_search_console', 'connectionId' => $site->id]) }}" @if($site->is_active) data-confirm="Disable this Google Search Console property connection? Access verification and search reads pause, but the Google account link, property mapping and verification history are kept." @endif>@csrf @method('PUT')<button class="text-sm font-medium {{ $site->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $site->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                        <form method="POST" action="{{ route('integrations.google-search-console.disconnect', $site->id) }}" data-confirm="Permanently remove this Google Search Console property connection? Use Disable to pause reads without deleting the connection. Revoke the ERP app in Google Account permissions to revoke provider access as well.">@csrf @method('DELETE')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                    </div>
+                    @endif
+                </article>
+            @empty
+                <p class="text-sm text-slate-600">No Search Console properties are added to this organization. Add the exact property identifier, then connect a Google user with Full or Restricted access to that property in Search Console.</p>
             @endforelse
             </div>
         </div>
@@ -161,9 +237,14 @@
                 <div class="mt-4 space-y-3">
                 @forelse($hubSpotConnections as $connection)
                     <article class="rounded-xl border border-slate-200 p-4">
-                    <p class="font-semibold">HubSpot account {{ $connection->portal_id ?: '—' }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold">HubSpot account {{ $connection->portal_id ?: '—' }}</p>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $connection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $connection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                    </div>
                     <p class="mt-1 text-sm text-slate-600">Last batch: {{ $connection->last_imported_at?->format('Y-m-d H:i') ?: 'not imported yet' }}</p>
-                    @if($canImportHubSpot)
+                    @if(! $connection->is_active)
+                    <p class="mt-3 text-sm text-slate-600">Contact imports are paused while this connection is disabled. Its authorization, import progress and previously imported leads are kept.</p>
+                    @elseif($canImportHubSpot)
                     <form method="POST" action="{{ route('integrations.hubspot.import', $connection->id) }}" class="mt-3">@csrf
                         @if($connection->import_complete)<button name="restart" value="1" class="workspace-action workspace-action--primary">Scan from beginning for new contacts</button>
                         @else<button class="workspace-action workspace-action--primary">Import next batch (up to 500 contacts)</button><button name="restart" value="1" class="workspace-action mt-2">Restart scan from beginning</button>@endif
@@ -173,7 +254,10 @@
                     <p class="mt-3 text-sm text-slate-600">CRM import management and CRM lead-create access are required to run an import.</p>
                     @endif
                     @if($canManageHubSpot)
-                    <form method="POST" action="{{ route('integrations.hubspot.disconnect', $connection->id) }}" class="mt-3" data-confirm="Remove this HubSpot connection? Revoke the app in HubSpot to revoke provider access as well.">@csrf @method('DELETE')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <form method="POST" action="{{ route('integrations.connections.status', ['provider' => 'hubspot', 'connectionId' => $connection->id]) }}" @if($connection->is_active) data-confirm="Disable this HubSpot connection? Import progress is kept, but new contact imports pause until it is enabled again." @endif>@csrf @method('PUT')<button class="text-sm font-medium {{ $connection->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $connection->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                        <form method="POST" action="{{ route('integrations.hubspot.disconnect', $connection->id) }}" data-confirm="Permanently remove this HubSpot connection? Use Disable to pause imports without deleting the connection. Revoke the app in HubSpot to revoke provider access as well.">@csrf @method('DELETE')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                    </div>
                     @endif
                     </article>
                 @empty
@@ -188,6 +272,50 @@
 
 @if($section === 'connectors' && $canViewSocial)
 @include('integrations.social-connectors')
+@endif
+
+@if($section === 'connectors' && $canViewSeoInsights)
+@include('integrations.marketing-platforms', [
+    'marketingCategory' => 'seo_insights',
+    'marketingDialogId' => 'seo-insights-dialog',
+    'marketingEyebrow' => 'Search and web performance (read-only)',
+    'marketingTitle' => 'SEO and web performance platforms',
+    'marketingDescription' => 'Bing Webmaster Tools, Semrush, Ahrefs, Moz, PageSpeed Insights and Chrome UX Report cover crawl health, keyword visibility, backlinks and Core Web Vitals. Google Search Console stays under Analytics & Reporting.',
+    'marketingCanManage' => $canManageSeoInsights,
+])
+@endif
+
+@if($section === 'connectors' && $canViewAdvertising)
+@include('integrations.marketing-platforms', [
+    'marketingCategory' => 'advertising',
+    'marketingDialogId' => 'advertising-dialog',
+    'marketingEyebrow' => 'Paid media (read-only)',
+    'marketingTitle' => 'Advertising platforms',
+    'marketingDescription' => 'Advertising connectors read account-level spend and delivery totals for the last seven complete days so campaign performance can be reviewed in one place.',
+    'marketingCanManage' => $canManageAdvertising,
+])
+@endif
+
+@if($section === 'connectors' && $canViewAnalytics)
+@include('integrations.marketing-platforms', [
+    'marketingCategory' => 'analytics',
+    'marketingDialogId' => 'analytics-platforms-dialog',
+    'marketingEyebrow' => 'Behaviour and product analytics (read-only)',
+    'marketingTitle' => 'Analytics and behavioural platforms',
+    'marketingDescription' => 'Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare cover heatmaps, privacy-friendly traffic, product engagement and edge traffic. GA4 and Search Console keep their own cards in this group.',
+    'marketingCanManage' => $canManageAnalytics,
+])
+@endif
+
+@if($section === 'connectors' && $canViewSocialAnalytics)
+@include('integrations.marketing-platforms', [
+    'marketingCategory' => 'social_analytics',
+    'marketingDialogId' => 'social-analytics-dialog',
+    'marketingEyebrow' => 'Social and media measurement (read-only)',
+    'marketingTitle' => 'Social and media analytics platforms',
+    'marketingDescription' => 'Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X, Pinterest, WhatsApp Business Insights, the Telegram Bot API and Bunny.net report reach, engagement, delivery and delivery-network performance. They complement Social Media Management without changing posts, messages or CDN settings.',
+    'marketingCanManage' => $canManageSocialAnalytics,
+])
 @endif
 
 @if(in_array($section, ['status', 'connectors'], true) && $canViewAnalytics && session('google_analytics_report'))

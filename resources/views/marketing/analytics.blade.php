@@ -5,7 +5,7 @@
         <h1>Website &amp; app analytics</h1>
         <p class="muted">Read-only Google Analytics 4 figures for this organization. The ERP asks Google for aggregate totals, channel groups and daily counts only. It never sends ERP data to Google Analytics, never requests visitor-level identifiers, and stores nothing that identifies an individual visitor.</p>
     </div>
-    @if($canManage && $connections->isNotEmpty())
+    @if($canManage && $connections->where('is_active', true)->isNotEmpty())
     <form method="POST" action="{{ route('marketing.analytics.sync') }}">@csrf
         @if($selected)<input type="hidden" name="connection" value="{{ $selected->id }}">@endif
         <button class="workspace-action workspace-action--primary">Load latest 28-day figures</button>
@@ -29,6 +29,10 @@
 <p class="notice">The shared Google OAuth application is not configured, so no figures can be requested yet. A super administrator configures it in Integration &amp; API Management → Connector settings.</p>
 @endif
 
+@if($connections->contains(fn ($connection) => ! $connection->is_active))
+<p class="notice">{{ $connections->where('is_active', false)->count() }} GA4 property connection(s) are disabled and excluded from the figures on this page. Their saved settings and stored figures are kept. Enable them in Integration &amp; API Management → Connector settings to include them again.</p>
+@endif
+
 @if($connections->count() > 1)
 <section class="card">
     <div class="section-heading">
@@ -40,7 +44,7 @@
             <label class="sr-only" for="analytics-connection">Product / property</label>
             <select id="analytics-connection" name="connection" onchange="this.form.submit()">
                 <option value="">All connected properties</option>
-                @foreach($connections as $connection)
+                @foreach($connections->where('is_active', true) as $connection)
                 <option value="{{ $connection->id }}" @selected($selected?->id === $connection->id)>{{ $connection->product_name ?: 'GA4 Property '.$connection->property_id }}</option>
                 @endforeach
             </select>
@@ -260,7 +264,7 @@
     <div class="section-heading">
         <div>
             <h2>Performance by product</h2>
-            <p>Each row is one connected GA4 property. Sessions are summed across properties, so overlapping users are not de-duplicated.</p>
+            <p>Each row is one enabled GA4 property connection; disabled connections are excluded. Sessions are summed across properties, so overlapping users are not de-duplicated.</p>
         </div>
     </div>
     @if($summary['products'] !== [])
@@ -306,7 +310,10 @@
         @foreach($connections as $connection)
         <article class="card">
             <h3>GA4 Property {{ $connection->property_id }}</h3>
-            <p class="muted">{{ filled($connection->refresh_token) ? 'Connected' : 'Google account not connected' }} · Last report: {{ $connection->last_reported_at?->format('Y-m-d H:i') ?: 'not run yet' }} · Last snapshot: {{ $connection->last_synced_at?->format('Y-m-d H:i') ?: 'not stored yet' }}</p>
+            <p class="muted">{{ $connection->is_active ? 'Enabled' : 'Disabled' }} · {{ filled($connection->refresh_token) ? 'Connected' : 'Google account not connected' }} · Last report: {{ $connection->last_reported_at?->format('Y-m-d H:i') ?: 'not run yet' }} · Last snapshot: {{ $connection->last_synced_at?->format('Y-m-d H:i') ?: 'not stored yet' }}</p>
+            @if(! $connection->is_active)
+            <p class="notice">This connection is disabled, so it is excluded from the dashboard totals and from scheduled snapshots. Enable it in Integration &amp; API Management → Connector settings to resume reporting.</p>
+            @endif
             @if(filled($connection->last_error))
             <p class="notice error">Last request error: {{ $connection->last_error }}</p>
             @endif

@@ -35,7 +35,7 @@ The Social Media Management menu contains the 15 specified areas:
 
 ## Provider boundary
 
-These connections are limited to inbound Facebook Lead Ads, Google Ads lead forms, WhatsApp Business messages, LinkedIn Lead Gen Forms, and Snapchat Lead Ads. They do not publish posts, run campaigns, send replies, or import advertising analytics. Instagram, X, and TikTok are not connected. Account profiles remain separate from provider authorization; approval is an internal review only.
+These connections are limited to inbound Facebook Lead Ads, Google Ads lead forms, WhatsApp Business messages, LinkedIn Lead Gen Forms, and Snapchat Lead Ads. They do not publish posts, run campaigns, send replies, or import advertising analytics. Instagram, X, and TikTok are not connected for posting, replies or lead import; their account figures can be read through the read-only Social & Media Analytics connectors described below. Account profiles remain separate from provider authorization; approval is an internal review only.
 
 Social connector configuration is managed centrally from **Integration & API Management → Connector settings → Lead Capture**. The **Lead capture connectors** tab of the social workspace opens the central integration area; choose a provider card to open its configuration dialog. Roles can be granted separate Lead Capture view and manage permissions from **Administration → Roles and Permissions**. View access does not permit changing connection settings. Shared Meta and LinkedIn app secrets remain super-administrator-only, and existing `social.settings.manage` access remains supported. A locally configured status does not confirm that an external provider is delivering webhooks.
 
@@ -70,7 +70,7 @@ The callback must be publicly reachable over HTTPS. LinkedIn notifications requi
 1. A Social Media Manager enters a Snapchat Marketing API access token, ad account ID, and lead generation form ID/name in the **Snapchat Lead Ads** card in **Integration & API Management**. The account token must have Organization Admin access to the ad account.
 2. Saving creates a Snapchat public webhook integration for that form and stores the returned HMAC secret encrypted. The displayed callback URL must be publicly reachable over HTTPS.
 3. Snapchat sends form submissions directly to the callback. Valid signatures are required; submissions are deduplicated by lead ID and imported into CRM.
-4. Disconnecting removes the remote Snapchat webhook integration and the local token/signing secret. Existing CRM leads remain.
+4. **Disable connection** pauses lead capture for that form while keeping the webhook integration and signing secret; **Enable connection** resumes it. Disconnecting removes the remote Snapchat webhook integration and the local token/signing secret. Existing CRM leads remain, and disabling never deletes captured leads.
 
 This connection covers lead capture only; it does not import Snapchat reporting or manage campaigns. Multiple Snapchat forms and ad accounts can be connected for the same organization.
 
@@ -84,6 +84,10 @@ This connection covers lead capture only; it does not import Snapchat reporting 
 The WhatsApp callback must be publicly reachable over HTTPS. CRM leads imported from WhatsApp do not automatically grant email or SMS marketing consent.
 
 Imported records include their provider and available form/campaign identifiers. No connector infers email or SMS marketing consent from a lead submission. Do not enable a provider mapping until its organization and lead access have been verified.
+
+## Social and media analytics
+
+Reading provider figures is separate from this workspace. **Integration & API Management → Connector settings → Social & Media Analytics** holds ten read-only connectors — Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X (Twitter) Analytics, Pinterest Analytics, WhatsApp Business Insights, Telegram Bot API and Bunny.net — with their own view and manage permissions. They only read account-level figures: they never create posts, reply to messages, change Page settings or alter CDN configuration, and those figures do not appear in this module's reports in this release. Their stored figures are reviewed on **Marketing & Digital Analytics → Connector Insights → Social & Media Analytics**, which compares accounts and can refresh every enabled connection the viewer manages. Identifiers, credentials and provider limits are described in the [Integration & API guide](module-twenty-one.md#social-and-media-analytics-platform-connectors).
 
 ## Local setup
 

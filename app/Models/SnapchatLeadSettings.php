@@ -9,6 +9,7 @@ class SnapchatLeadSettings extends Model
 {
     protected $fillable = [
         'organization_id',
+        'is_active',
         'access_token',
         'ad_account_id',
         'form_id',
@@ -25,6 +26,7 @@ class SnapchatLeadSettings extends Model
     protected function casts(): array
     {
         return [
+            'is_active' => 'boolean',
             'access_token' => 'encrypted',
             'webhook_secret' => 'encrypted',
         ];

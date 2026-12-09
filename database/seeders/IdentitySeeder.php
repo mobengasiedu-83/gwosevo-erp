@@ -25,7 +25,7 @@ class IdentitySeeder extends Seeder
         $knowledgePermissions = ['knowledge.search','knowledge.spaces.manage','knowledge.members.manage','knowledge.articles.create','knowledge.articles.edit','knowledge.articles.review','knowledge.articles.publish','knowledge.articles.archive','knowledge.documents.view','knowledge.documents.upload','knowledge.ai.ask','knowledge.feedback','knowledge.analytics.view','knowledge.sync.manage'];
         $reportPermissions = ['reports.dashboard.view','reports.custom.manage','reports.schedules.manage','reports.kpis.manage'];
         $automationPermissions = ['automation.view','automation.approve','automation.manage'];
-        $integrationCategoryPermissions = collect(['lead_capture', 'crm_import', 'analytics', 'platform_api'])
+        $integrationCategoryPermissions = collect(['lead_capture', 'crm_import', 'analytics', 'seo_insights', 'advertising', 'social_analytics', 'platform_api'])
             ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
             ->all();
         $integrationPermissions = ['integrations.view','integrations.manage','integrations.tokens.manage','integrations.health.check', ...$integrationCategoryPermissions];

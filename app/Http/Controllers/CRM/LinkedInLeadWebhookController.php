@@ -50,6 +50,7 @@ class LinkedInLeadWebhookController extends Controller
         $signature = $request->header('X-LI-Signature');
         $expected = hash_hmac('sha256', 'hmacsha256='.$request->getContent(), $appSecret);
         abort_unless(is_string($signature) && hash_equals($expected, strtolower($signature)), 403, 'Invalid LinkedIn webhook signature.');
+        abort_unless($settings->is_active, 503, 'This LinkedIn Lead Sync connection is disabled in Integration & API Management.');
 
         $payload = $request->json()->all();
         $notifications = $payload['elements'] ?? $payload['notifications'] ?? [$payload];

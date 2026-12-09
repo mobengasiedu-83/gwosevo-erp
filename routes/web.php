@@ -18,6 +18,7 @@ use App\Http\Controllers\CustomerExperienceController;
 use App\Http\Controllers\Support\TicketController;
 use App\Http\Controllers\SmsController;
 use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\MarketingInsightsController;
 use App\Http\Controllers\SocialMediaController;
 use App\Http\Controllers\HrController;
 use App\Http\Controllers\RecruitmentController;
@@ -118,6 +119,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/{section}', [IntegrationController::class, 'section'])
             ->whereIn('section', ['status', 'connectors', 'registry', 'api-tokens', 'health'])
             ->name('sections');
+        Route::put('/connectors/{provider}/{connectionId}/status', [IntegrationController::class, 'connectionStatus'])
+            ->whereIn('provider', ['google_analytics', 'google_search_console', 'hubspot', 'facebook_lead_ads', 'google_ads_lead_forms', 'whatsapp_business', 'linkedin_lead_gen', 'snapchat_lead_ads', 'marketing_platform'])
+            ->whereNumber('connectionId')
+            ->name('connections.status');
         Route::put('/calendar/{provider}/application', [IntegrationController::class, 'calendarAppUpdate'])->whereIn('provider', ['google', 'microsoft'])->name('calendar.application.update');
         Route::put('/sharepoint/application', [IntegrationController::class, 'microsoftGraphAppUpdate'])->name('sharepoint.application.update');
         Route::put('/google-analytics/application', [IntegrationController::class, 'googleAnalyticsAppUpdate'])->name('google-analytics.application.update');
@@ -126,6 +131,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/google-analytics/callback', [IntegrationController::class, 'googleAnalyticsOAuthCallback'])->middleware('throttle:12,1')->name('google-analytics.callback');
         Route::post('/google-analytics/report/{connectionId}', [IntegrationController::class, 'googleAnalyticsReport'])->whereNumber('connectionId')->middleware('throttle:6,1')->name('google-analytics.report');
         Route::delete('/google-analytics/connection/{connectionId}', [IntegrationController::class, 'googleAnalyticsDisconnect'])->whereNumber('connectionId')->name('google-analytics.disconnect');
+        Route::put('/google-search-console/site', [IntegrationController::class, 'googleSearchConsoleSiteStore'])->name('google-search-console.site.store');
+        Route::post('/google-search-console/connect', [IntegrationController::class, 'googleSearchConsoleOAuthStart'])->middleware('throttle:6,1')->name('google-search-console.connect');
+        Route::get('/google-search-console/callback', [IntegrationController::class, 'googleSearchConsoleOAuthCallback'])->middleware('throttle:12,1')->name('google-search-console.callback');
+        Route::post('/google-search-console/site/{siteId}/verify', [IntegrationController::class, 'googleSearchConsoleVerify'])->whereNumber('siteId')->middleware('throttle:12,1')->name('google-search-console.verify');
+        Route::delete('/google-search-console/site/{siteId}', [IntegrationController::class, 'googleSearchConsoleDisconnect'])->whereNumber('siteId')->name('google-search-console.disconnect');
+        Route::put('/marketing-platforms', [IntegrationController::class, 'marketingPlatformStore'])->middleware('throttle:20,1')->name('marketing-platforms.store');
+        Route::put('/marketing-platforms/{connectionId}/credentials', [IntegrationController::class, 'marketingPlatformCredentialsUpdate'])->whereNumber('connectionId')->name('marketing-platforms.credentials.update');
+        Route::post('/marketing-platforms/{connectionId}/check', [IntegrationController::class, 'marketingPlatformCheck'])->whereNumber('connectionId')->middleware('throttle:12,1')->name('marketing-platforms.check');
+        Route::delete('/marketing-platforms/{connectionId}', [IntegrationController::class, 'marketingPlatformDestroy'])->whereNumber('connectionId')->name('marketing-platforms.destroy');
         Route::put('/hubspot/application', [IntegrationController::class, 'hubSpotAppUpdate'])->name('hubspot.application.update');
         Route::post('/hubspot/connect', [IntegrationController::class, 'hubSpotOAuthStart'])->middleware('throttle:6,1')->name('hubspot.connect');
         Route::get('/hubspot/callback', [IntegrationController::class, 'hubSpotOAuthCallback'])->middleware('throttle:12,1')->name('hubspot.callback');
@@ -358,6 +372,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [DigitalAnalyticsController::class, 'index'])->name('index');
         Route::post('/sync', [DigitalAnalyticsController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
         Route::put('/properties/{connection}', [DigitalAnalyticsController::class, 'updateMapping'])->whereNumber('connection')->name('mapping');
+    });
+    Route::prefix('marketing/insights')->name('marketing.insights.')->group(function () {
+        Route::get('/', [MarketingInsightsController::class, 'index'])->name('index');
+        Route::post('/refresh', [MarketingInsightsController::class, 'refresh'])->middleware('throttle:6,1')->name('refresh');
+        Route::get('/{category}', [MarketingInsightsController::class, 'index'])
+            ->whereIn('category', ['analytics', 'seo_insights', 'advertising', 'social_analytics'])
+            ->name('category');
     });
     Route::prefix('social')->name('social.')->group(function () {
         Route::get('/', [SocialMediaController::class, 'dashboard'])->name('dashboard');

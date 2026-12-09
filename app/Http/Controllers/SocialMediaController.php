@@ -31,7 +31,7 @@ class SocialMediaController extends Controller
     {
         abort_unless(app(Modules::class)->enabled('social_media'), 404);
         $user = $request->user();
-        $categoryPermissions = collect(['lead_capture', 'crm_import', 'analytics', 'platform_api'])
+        $categoryPermissions = collect(['lead_capture', 'crm_import', 'analytics', 'seo_insights', 'advertising', 'social_analytics', 'platform_api'])
             ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
             ->all();
         $hasCategoryGrants = $user->canAny($categoryPermissions);

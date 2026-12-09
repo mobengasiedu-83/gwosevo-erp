@@ -104,6 +104,28 @@ class FacebookLeadWebhookTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_disabled_facebook_page_connection_rejects_lead_events_without_calling_meta(): void
+    {
+        Http::fake();
+        FacebookLeadPage::query()->where('page_id', '123456789')->firstOrFail()
+            ->forceFill(['is_active' => false])->save();
+
+        $this->postSignedEvent([
+            'object' => 'page',
+            'entry' => [[
+                'id' => '123456789',
+                'changes' => [[
+                    'field' => 'leadgen',
+                    'value' => ['leadgen_id' => '9988776655', 'page_id' => '123456789'],
+                ]],
+            ]],
+        ])->assertStatus(503);
+
+        $this->assertDatabaseCount('leads', 0);
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('facebook_lead_pages', ['page_id' => '123456789', 'is_active' => false]);
+    }
+
     public function test_each_facebook_page_creates_leads_in_its_mapped_organization(): void
     {
         $otherOrganization = Organization::create(['name' => 'Other Organization', 'code' => 'OTHER']);

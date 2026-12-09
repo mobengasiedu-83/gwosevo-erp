@@ -11,6 +11,7 @@ class LinkedInLeadSettings extends Model
 
     protected $fillable = [
         'organization_id',
+        'is_active',
         'access_token',
         'owner_urn',
         'webhook_id',
@@ -25,6 +26,7 @@ class LinkedInLeadSettings extends Model
     protected function casts(): array
     {
         return [
+            'is_active' => 'boolean',
             'access_token' => 'encrypted',
             'webhook_key' => 'encrypted',
         ];

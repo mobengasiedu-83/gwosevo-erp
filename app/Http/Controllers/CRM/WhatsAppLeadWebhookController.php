@@ -53,7 +53,7 @@ class WhatsAppLeadWebhookController extends Controller
                 }
 
                 $number = WhatsAppBusinessNumber::query()->where('phone_number_id', $phoneNumberId)->first();
-                if (! $number) {
+                if (! $number || ! $number->is_active) {
                     continue;
                 }
 

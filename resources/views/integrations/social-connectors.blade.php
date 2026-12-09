@@ -41,7 +41,7 @@
                 </form>
             </details>
             @endif
-            <div class="table-wrap mt-4"><table><thead><tr><th>Page name</th><th>Facebook Page ID</th><th>Actions</th></tr></thead><tbody>
+            <div class="table-wrap mt-4"><table><thead><tr><th>Page name</th><th>Facebook Page ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>
                 @forelse($facebookPages as $page)
                 <tr><td>
                     @if($canConfigureSocial)
@@ -51,12 +51,13 @@
                         <button class="workspace-action">Save Page settings</button>
                     </form>
                     @else{{ $page->page_name }}@endif
-                </td><td>{{ $page->page_id }}</td><td>
+                </td><td>{{ $page->page_id }}</td><td>{{ $page->is_active ? 'Enabled' : 'Disabled' }}</td><td>
                     @if($canConfigureSocial)
-                    <form method="post" action="{{ route('social.settings.facebook-pages.destroy', $page->id) }}" data-confirm="Remove this Facebook Page mapping? Previously captured leads remain in CRM.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove</button></form>
+                    <form method="post" action="{{ route('integrations.connections.status', ['provider' => 'facebook_lead_ads', 'connectionId' => $page->id]) }}" @if($page->is_active) data-confirm="Disable lead capture for this Facebook Page? The Page mapping and its credential are kept." @endif>@csrf @method('put')<button class="text-sm font-medium {{ $page->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $page->is_active ? 'Disable' : 'Enable' }}</button></form>
+                    <form method="post" action="{{ route('social.settings.facebook-pages.destroy', $page->id) }}" data-confirm="Permanently remove this Facebook Page mapping? Use Disable to pause lead capture without deleting the mapping. Previously captured leads remain in CRM.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove</button></form>
                     @else Configured @endif
                 </td></tr>
-                @empty<tr><td colspan="3">No Facebook Pages are mapped to this organization.</td>@endforelse
+                @empty<tr><td colspan="4">No Facebook Pages are mapped to this organization.</td>@endforelse
             </tbody></table></div>
             <p class="mt-3 text-sm text-slate-600">Page credentials are encrypted. Register the webhook callback and Verify Token in Meta; lead imports do not grant marketing consent.</p>
         </div>
@@ -70,8 +71,14 @@
             <p class="text-sm text-slate-600">Google sends lead-form data to this organization's CRM webhook. This does not connect Google Ads reporting or campaign management.</p>
             @forelse($googleAdsSettings as $googleAdsConnection)
             <section class="mt-4 rounded-xl border border-slate-200 p-4">
-                <h3 class="font-semibold">{{ $googleAdsConnection->name }}</h3>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-semibold">{{ $googleAdsConnection->name }}</h3>
+                    <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $googleAdsConnection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $googleAdsConnection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                </div>
                 <label class="mt-2">Webhook URL<input readonly value="{{ route('api.webhooks.google-ads.leads.receive', ['webhookId' => $googleAdsConnection->webhook_id]) }}"></label>
+                @if(! $googleAdsConnection->is_active)
+                <p class="mt-2 text-sm text-slate-600">Lead capture is paused while this connection is disabled. Its webhook key and URL are kept, and Google may retry submissions until they succeed.</p>
+                @endif
                 @if($canConfigureSocial)
                 <form method="post" action="{{ route('social.settings.google-ads.update') }}" class="stack-form mt-3">@csrf @method('put')
                     <input type="hidden" name="connection_id" value="{{ $googleAdsConnection->id }}">
@@ -79,7 +86,10 @@
                     <label>Replace webhook key (leave blank to keep current)<input type="password" name="webhook_key" maxlength="255" autocomplete="new-password"></label>
                     <button class="workspace-action">Save connection</button>
                 </form>
-                <form method="post" action="{{ route('social.settings.google-ads.destroy', $googleAdsConnection->id) }}" class="mt-3" data-confirm="Remove this Google Ads webhook configuration?">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <form method="post" action="{{ route('integrations.connections.status', ['provider' => 'google_ads_lead_forms', 'connectionId' => $googleAdsConnection->id]) }}" @if($googleAdsConnection->is_active) data-confirm="Disable this Google Ads lead-form connection? The webhook key and URL are kept." @endif>@csrf @method('put')<button class="text-sm font-medium {{ $googleAdsConnection->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $googleAdsConnection->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                    <form method="post" action="{{ route('social.settings.google-ads.destroy', $googleAdsConnection->id) }}" data-confirm="Permanently remove this Google Ads webhook configuration? Use Disable to pause lead capture without deleting it.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove connection</button></form>
+                </div>
                 @endif
             </section>
             @empty
@@ -111,14 +121,15 @@
                 <button class="workspace-action workspace-action--primary">Map WhatsApp number to this organization</button>
             </form>
             @endif
-            <div class="table-wrap mt-4"><table><thead><tr><th>Display number</th><th>Phone Number ID</th><th>Business Account ID</th><th>Action</th></tr></thead><tbody>
+            <div class="table-wrap mt-4"><table><thead><tr><th>Display number</th><th>Phone Number ID</th><th>Business Account ID</th><th>Status</th><th>Action</th></tr></thead><tbody>
                 @forelse($whatsappNumbers as $number)
-                <tr><td>{{ $number->display_phone_number ?: '—' }}</td><td>{{ $number->phone_number_id }}</td><td>{{ $number->business_account_id ?: '—' }}</td><td>
+                <tr><td>{{ $number->display_phone_number ?: '—' }}</td><td>{{ $number->phone_number_id }}</td><td>{{ $number->business_account_id ?: '—' }}</td><td>{{ $number->is_active ? 'Enabled' : 'Disabled' }}</td><td>
                     @if($canConfigureSocial)
-                    <form method="post" action="{{ route('social.settings.whatsapp-business.numbers.destroy', $number->id) }}" data-confirm="Remove this WhatsApp number mapping? Existing leads remain.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove</button></form>
+                    <form method="post" action="{{ route('integrations.connections.status', ['provider' => 'whatsapp_business', 'connectionId' => $number->id]) }}" @if($number->is_active) data-confirm="Disable lead capture for this WhatsApp number? The mapping and its history are kept." @endif>@csrf @method('put')<button class="text-sm font-medium {{ $number->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $number->is_active ? 'Disable' : 'Enable' }}</button></form>
+                    <form method="post" action="{{ route('social.settings.whatsapp-business.numbers.destroy', $number->id) }}" data-confirm="Permanently remove this WhatsApp number mapping? Use Disable to pause lead capture while keeping the mapping. Existing leads remain.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Remove</button></form>
                     @else Configured @endif
                 </td></tr>
-                @empty<tr><td colspan="4">No WhatsApp Business numbers are mapped to this organization.</td>@endforelse
+                @empty<tr><td colspan="5">No WhatsApp Business numbers are mapped to this organization.</td>@endforelse
             </tbody></table></div>
             <p class="mt-3 text-sm text-slate-600">Subscribe the Meta app to the WhatsApp Business Account's <code>messages</code> webhook field. The first inbound message creates one CRM lead per contact and number.</p>
         </div>
@@ -142,8 +153,14 @@
                 @if($linkedinAppConfigured)
                 @forelse($linkedinSettings as $linkedinConnection)
                 <section class="mt-4 rounded-xl border border-slate-200 p-4">
-                    <p class="font-semibold">{{ $linkedinConnection->owner_urn }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold">{{ $linkedinConnection->owner_urn }}</p>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $linkedinConnection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $linkedinConnection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                    </div>
                     <p class="mt-1 text-sm text-slate-600">Subscription {{ $linkedinConnection->subscription_id ? 'active' : 'not active' }}</p>
+                    @if(! $linkedinConnection->is_active)
+                    <p class="mt-2 text-sm text-slate-600">Lead capture is paused while this connection is disabled. Its access token, subscription and callback URL are kept.</p>
+                    @endif
                     @if($canConfigureSocial)
                     <label class="mt-2">LinkedIn notification callback URL<input readonly value="{{ route('api.webhooks.linkedin.leads.verify', ['webhookId' => $linkedinConnection->webhook_id, 'key' => $linkedinConnection->webhook_key]) }}"></label>
                     @endif
@@ -153,7 +170,10 @@
                         <label>Sponsored advertising account URN<input name="owner_urn" value="{{ $linkedinConnection->owner_urn }}" required maxlength="120" pattern="urn:li:sponsoredAccount:[0-9]+"></label>
                         <button class="workspace-action">Save connection</button>
                     </form>
-                    <form method="post" action="{{ route('social.settings.linkedin-leads.destroy', $linkedinConnection->id) }}" class="mt-3" data-confirm="Remove this LinkedIn Lead Sync subscription?">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Disconnect account</button></form>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <form method="post" action="{{ route('integrations.connections.status', ['provider' => 'linkedin_lead_gen', 'connectionId' => $linkedinConnection->id]) }}" @if($linkedinConnection->is_active) data-confirm="Disable this LinkedIn Lead Sync connection? The subscription and access token are kept." @endif>@csrf @method('put')<button class="text-sm font-medium {{ $linkedinConnection->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $linkedinConnection->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                        <form method="post" action="{{ route('social.settings.linkedin-leads.destroy', $linkedinConnection->id) }}" data-confirm="Permanently remove this LinkedIn Lead Sync subscription? Use Disable to pause lead capture while keeping it.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Disconnect account</button></form>
+                    </div>
                 </section>
                 @empty
                 <p class="mt-3 text-sm text-slate-600">No LinkedIn sponsored accounts are connected.</p>
@@ -168,7 +188,10 @@
             @else
                 @forelse($linkedinSettings as $linkedinConnection)
                 <section class="mt-3 rounded-xl border border-slate-200 p-4">
-                    <p class="font-semibold">{{ $linkedinConnection->owner_urn }}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold">{{ $linkedinConnection->owner_urn }}</p>
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $linkedinConnection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $linkedinConnection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                    </div>
                     <p class="mt-1 text-sm text-slate-600">Subscription {{ $linkedinConnection->subscription_id ? 'active' : 'not active' }}</p>
                     @if($canConfigureSocial)
                     <label class="mt-2">LinkedIn notification callback URL<input readonly value="{{ route('api.webhooks.linkedin.leads.verify', ['webhookId' => $linkedinConnection->webhook_id, 'key' => $linkedinConnection->webhook_key]) }}"></label>
@@ -191,9 +214,15 @@
             @if($canConfigureSocial)
             @forelse($snapchatSettings as $snapchatConnection)
             <section class="mt-4 rounded-xl border border-slate-200 p-4">
-                <p class="font-semibold">{{ $snapchatConnection->form_name }} ({{ $snapchatConnection->form_id }})</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-semibold">{{ $snapchatConnection->form_name }} ({{ $snapchatConnection->form_id }})</p>
+                    <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $snapchatConnection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $snapchatConnection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                </div>
                 <p class="mt-1 text-sm text-slate-600">Ad account {{ $snapchatConnection->ad_account_id }} · Webhook {{ $snapchatConnection->integration_id && $snapchatConnection->webhook_secret ? 'configured' : 'not configured' }}</p>
                 <label class="mt-2">Snapchat webhook callback URL<input readonly value="{{ route('api.webhooks.snapchat.leads.receive', ['webhookId' => $snapchatConnection->webhook_id]) }}"></label>
+                @if(! $snapchatConnection->is_active)
+                <p class="mt-2 text-sm text-slate-600">Lead capture is paused while this connection is disabled. Its webhook integration and signing secret are kept.</p>
+                @endif
                 <form method="post" action="{{ route('social.settings.snapchat-leads.update') }}" class="stack-form mt-3">@csrf @method('put')
                     <input type="hidden" name="connection_id" value="{{ $snapchatConnection->id }}">
                     <label>Replace Marketing API access token (leave blank to keep current)<input type="password" name="access_token" maxlength="5000" autocomplete="new-password"></label>
@@ -202,7 +231,10 @@
                     <label>Lead Generation Form name<input name="form_name" value="{{ $snapchatConnection->form_name }}" required maxlength="160"></label>
                     <button class="workspace-action">Save connection</button>
                 </form>
-                <form method="post" action="{{ route('social.settings.snapchat-leads.destroy', $snapchatConnection->id) }}" class="mt-3" data-confirm="Delete this Snapchat webhook integration?">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Disconnect form</button></form>
+                <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <form method="post" action="{{ route('integrations.connections.status', ['provider' => 'snapchat_lead_ads', 'connectionId' => $snapchatConnection->id]) }}" @if($snapchatConnection->is_active) data-confirm="Disable this Snapchat lead form connection? The webhook integration and signing secret are kept." @endif>@csrf @method('put')<button class="text-sm font-medium {{ $snapchatConnection->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:underline">{{ $snapchatConnection->is_active ? 'Disable connection' : 'Enable connection' }}</button></form>
+                    <form method="post" action="{{ route('social.settings.snapchat-leads.destroy', $snapchatConnection->id) }}" data-confirm="Permanently delete this Snapchat webhook integration? Use Disable to pause lead capture while keeping it.">@csrf @method('delete')<button class="text-sm font-medium text-rose-700 hover:underline">Disconnect form</button></form>
+                </div>
             </section>
             @empty
             <p class="mt-3 text-sm text-slate-600">No Snapchat lead forms are connected.</p>
@@ -218,7 +250,10 @@
             @else
             @forelse($snapchatSettings as $snapchatConnection)
             <section class="mt-3 rounded-xl border border-slate-200 p-4">
-                <p class="font-semibold">{{ $snapchatConnection->form_name }} ({{ $snapchatConnection->form_id }})</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-semibold">{{ $snapchatConnection->form_name }} ({{ $snapchatConnection->form_id }})</p>
+                    <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $snapchatConnection->is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $snapchatConnection->is_active ? 'Enabled' : 'Disabled' }}</span>
+                </div>
                 <p class="mt-1 text-sm text-slate-600">Ad account {{ $snapchatConnection->ad_account_id }} · Webhook {{ $snapchatConnection->integration_id && $snapchatConnection->webhook_secret ? 'configured' : 'not configured' }}</p>
                 <label class="mt-2">Snapchat webhook callback URL<input readonly value="{{ route('api.webhooks.snapchat.leads.receive', ['webhookId' => $snapchatConnection->webhook_id]) }}"></label>
             </section>

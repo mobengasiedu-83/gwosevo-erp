@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Domain\Administration\Modules;
+use App\Domain\Integrations\ConnectorAccess;
+use App\Domain\Integrations\MarketingPlatformCatalog;
 use App\Models\User;
 
 class WorkspaceNavigation
@@ -72,6 +74,9 @@ class WorkspaceNavigation
             }
             if ($user->can('marketing.analytics.view')) {
                 $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.*', 'icon' => 'chart'];
+                if (ConnectorAccess::viewable($user, MarketingPlatformCatalog::CATEGORIES) !== []) {
+                    $groups['Marketing & Digital Analytics'][] = ['label' => 'Connector Insights', 'route' => 'marketing.insights.index', 'match' => 'marketing.insights.*', 'icon' => 'activity'];
+                }
             }
         }
         if (app(Modules::class)->enabled('sales') && $user->can('opportunities.reports.view')) {
@@ -272,6 +277,12 @@ class WorkspaceNavigation
             'integrations.category.crm_import.manage',
             'integrations.category.analytics.view',
             'integrations.category.analytics.manage',
+            'integrations.category.seo_insights.view',
+            'integrations.category.seo_insights.manage',
+            'integrations.category.advertising.view',
+            'integrations.category.advertising.manage',
+            'integrations.category.social_analytics.view',
+            'integrations.category.social_analytics.manage',
             'integrations.category.platform_api.view',
             'integrations.category.platform_api.manage',
         ];
@@ -288,6 +299,12 @@ class WorkspaceNavigation
                 'integrations.category.crm_import.manage',
                 'integrations.category.analytics.view',
                 'integrations.category.analytics.manage',
+                'integrations.category.seo_insights.view',
+                'integrations.category.seo_insights.manage',
+                'integrations.category.advertising.view',
+                'integrations.category.advertising.manage',
+                'integrations.category.social_analytics.view',
+                'integrations.category.social_analytics.manage',
                 'integrations.category.platform_api.view',
                 'integrations.category.platform_api.manage',
             ];

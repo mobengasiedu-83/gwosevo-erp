@@ -4,7 +4,7 @@
 
 ## Access
 
-The module appears in the sidebar as **Marketing & Digital Analytics**, with **Marketing Dashboard** and its child sections — **Campaigns**, **Landing pages**, **Affiliates & referrals** and **Contact preferences** — followed by **Website & App Analytics**. Each child section opens the same dashboard at `/marketing?section=<name>` and shows only its own panel, so a colleague can bookmark the section they use. Connector configuration is not part of this menu: every connector and API integration setting stays in **Integration & API Management** (see Module 21). The dashboard is the same campaign workspace previously reached from Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
+The module appears in the sidebar as **Marketing & Digital Analytics**, with **Marketing Dashboard** and its child sections — **Campaigns**, **Landing pages**, **Affiliates & referrals** and **Contact preferences** — followed by **Website & App Analytics** and **Connector Insights**. Each child section opens the same dashboard at `/marketing?section=<name>` and shows only its own panel, so a colleague can bookmark the section they use. Connector configuration is not part of this menu: every connector and API integration setting stays in **Integration & API Management** (see Module 21). The dashboard is the same campaign workspace previously reached from Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
 
 - `marketing.manage` — create campaigns and update status, owner, and actual spend.
 - `marketing.tasks.manage` — add, complete, or reopen campaign tasks.
@@ -48,9 +48,30 @@ An organization with no campaigns sees an empty state instead of an empty chart,
 5. Map each property to its product name, platform, business owner and technical owner so colleagues select a product instead of a GA4 property ID.
 6. Choose the sync frequency per property: **On demand only**, **Daily (scheduled)** or **Hourly (scheduled)**.
 
-Figures are stored in `google_analytics_snapshots`, one row per property per reporting period, and they replace the earlier flash-only display so a page refresh no longer loses the numbers. The hourly `analytics:sync-google` schedule refreshes only properties marked daily or hourly and skips anything synced within its window; `php artisan analytics:sync-google --connection=<id>` refreshes one property for troubleshooting. A failed request is recorded on the property card and in the integrations log instead of interrupting the other properties.
+Figures are stored in `google_analytics_snapshots`, one row per property per reporting period, and they replace the earlier flash-only display so a page refresh no longer loses the numbers. The hourly `analytics:sync-google` schedule refreshes only properties marked daily or hourly and skips anything synced within its window; `php artisan analytics:sync-google --connection=<id>` refreshes one property for troubleshooting. A failed request is recorded on the property card and in the integrations log instead of interrupting the other properties. A property whose connection is disabled in Module 21 → **Connector settings** is excluded from the totals, the chart, the product table and scheduled snapshots, and the page states how many connections are disabled.
 
 Every user with `marketing.analytics.view` sees the same organization-level figures. Sessions are summed across properties, so overlapping users are not de-duplicated, Google Analytics processing delays can still change the newest days, and advertising cost, revenue attribution and return on investment need integrations that this module does not include. The connector remains one-way: revoking access in the Google Account ends reporting for that property.
+
+## Connector insights (read-only)
+
+**Connector Insights** (`/marketing/insights`) is a read-only board for the marketing platform connectors configured in Module 21. Google Analytics keeps its own page above because it stores a 28-day history; every other measurement connector stores a small account snapshot when someone runs **Check access**, and these boards render that snapshot per connector group:
+
+| Board | URL | Figures shown |
+| --- | --- | --- |
+| All groups | `/marketing/insights` | One row per platform with connection count, headline figures, failing checks and the last check |
+| Analytics & Reporting | `/marketing/insights/analytics` | Visits, actions, bounce rate, event volumes and CDN requests and bandwidth for Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare |
+| SEO & Web Performance | `/marketing/insights/seo_insights` | Verified sites, clicks and impressions, domain rank, traffic estimates, authority scores and Core Web Vitals |
+| Advertising | `/marketing/insights/advertising` | Seven-day clicks, impressions, cost and conversions next to each ad account's status and currency |
+| Social & Media Analytics | `/marketing/insights/social_analytics` | Followers, reach, engagement, watch time, message delivery and delivery-network bandwidth |
+
+1. Open **Marketing & Digital Analytics → Connector Insights** and choose a group, or stay on **All groups** for the summary.
+2. Read the tiles at the top: connected accounts, accounts reporting figures, distinct metrics tracked and failing checks, plus the newest check time.
+3. In a group view, each platform section lists its accounts with the stored figures, a comparison bar for the headline figure across accounts, and combined totals where more than one account reports the same countable metric.
+4. Choose **Refresh … figures** to re-run the documented read-only access check for every enabled connection in that group that you are allowed to manage. The check stores a new snapshot and the page reloads with current numbers; a failing connection is recorded with its provider error and does not hide the accounts that still work.
+
+The board never contacts a provider until someone presses **Refresh**, never writes to a provider, and never renders a credential. Money figures (cost and spend), status codes, currency names, scores and averages are shown per account but never totalled, because a total would mix currencies or add unrelated averages. A metric a provider retires is omitted rather than shown as zero, so an empty slot can also mean the provider no longer returns that figure for this account or plan.
+
+Access needs `marketing.analytics.view` plus the connector group's view permission (`integrations.category.<group>.view`); the refresh action follows that group's manage permission and only refreshes connections the user may manage. A user without any connector group permission reaches the page but sees no group, and the sidebar link is hidden. Lead Capture and CRM Import connectors have no board: the records they capture are reviewed on the CRM lead screens.
 
 ## Plan and run a campaign
 

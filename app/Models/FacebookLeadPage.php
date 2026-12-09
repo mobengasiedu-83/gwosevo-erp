@@ -9,6 +9,7 @@ class FacebookLeadPage extends Model
 {
     protected $fillable = [
         'organization_id',
+        'is_active',
         'page_id',
         'page_name',
         'access_token',
@@ -20,7 +21,7 @@ class FacebookLeadPage extends Model
 
     protected function casts(): array
     {
-        return ['access_token' => 'encrypted'];
+        return ['is_active' => 'boolean', 'access_token' => 'encrypted'];
     }
 
     public function organization(): BelongsTo

@@ -136,6 +136,18 @@ class LinkedInLeadWebhookTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_disabled_linkedin_connection_rejects_signed_notifications_without_calling_linkedin(): void
+    {
+        Http::fake();
+        $this->settings->forceFill(['is_active' => false])->save();
+
+        $this->signedPost($this->notification())->assertStatus(503);
+
+        $this->assertDatabaseCount('leads', 0);
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('linkedin_lead_settings', ['id' => $this->settings->id, 'is_active' => false]);
+    }
+
     private function signedPost(array $payload)
     {
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

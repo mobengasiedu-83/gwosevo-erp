@@ -53,6 +53,7 @@ class FacebookLeadWebhookController extends Controller
 
                 $page = FacebookLeadPage::query()->where('page_id', $pageId)->first();
                 abort_unless($page, 503, 'Facebook Page is not mapped to an ERP organization.');
+                abort_unless($page->is_active, 503, 'This Facebook Page connection is disabled in Integration & API Management.');
                 abort_unless(filled($page->access_token), 503, 'Facebook Page access is not configured.');
 
                 $organization = $page->organization()->where('is_active', true)->first();

@@ -235,7 +235,7 @@ class FacebookLeadSettingsTest extends TestCase
             ->assertSee('Facebook Lead Ads')
             ->assertSee('Google Ads Lead Forms')
             ->assertSee('WhatsApp Business')
-            ->assertSee('1 Page mapping(s) for this organization');
+            ->assertSee('1 active Page mapping(s) for this organization');
 
         $this->post(route('integrations.health'), ['provider' => 'facebook_lead_ads'])->assertRedirect();
 

@@ -30,6 +30,7 @@ class GoogleAnalyticsSyncService
 
         $connections = GoogleAnalyticsConnection::query()
             ->where('organization_id', $organizationId)
+            ->where('is_active', true)
             ->when($connectionId, fn ($query) => $query->whereKey($connectionId))
             ->orderBy('property_id')
             ->get();
@@ -57,6 +58,10 @@ class GoogleAnalyticsSyncService
 
     public function syncConnection(GoogleAnalyticsAppSettings $settings, GoogleAnalyticsConnection $connection): GoogleAnalyticsSnapshot
     {
+        if (! $connection->is_active) {
+            throw new RuntimeException('This Google Analytics property connection is disabled in Integration & API Management.');
+        }
+
         try {
             $report = $this->reporter->report($settings, $connection);
         } catch (Throwable $exception) {

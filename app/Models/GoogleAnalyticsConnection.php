@@ -9,6 +9,7 @@ class GoogleAnalyticsConnection extends Model
 {
     protected $fillable = [
         'organization_id',
+        'is_active',
         'property_id',
         'product_name',
         'platform',
@@ -27,6 +28,7 @@ class GoogleAnalyticsConnection extends Model
     protected function casts(): array
     {
         return [
+            'is_active' => 'boolean',
             'refresh_token' => 'encrypted',
             'connected_at' => 'datetime',
             'last_reported_at' => 'datetime',

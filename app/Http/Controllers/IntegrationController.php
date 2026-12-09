@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Administration\AdminAudit;
 use App\Domain\Administration\Modules;
 use App\Domain\CRM\LeadService;
 use App\Domain\Identity\Entra;
+use App\Domain\Integrations\ConnectorAccess;
 use App\Domain\Integrations\GoogleAnalyticsReporter;
+use App\Domain\Integrations\GoogleSearchConsoleReporter;
 use App\Domain\Integrations\HubSpotContactImporter;
+use App\Domain\Integrations\MarketingPlatformCatalog;
+use App\Domain\Integrations\MarketingPlatformReporter;
 use App\Domain\Integrations\ProviderRequestException;
 use App\Domain\Social\ProviderLeadCapture;
 use App\Models\CalendarSyncAppSetting;
@@ -16,10 +21,12 @@ use App\Models\FacebookLeadSettings;
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleAnalyticsConnection;
 use App\Models\GoogleAdsLeadSettings;
+use App\Models\GoogleSearchConsoleSite;
 use App\Models\HubSpotAppSettings;
 use App\Models\HubSpotConnection;
 use App\Models\LinkedInLeadAppSettings;
 use App\Models\LinkedInLeadSettings;
+use App\Models\MarketingPlatformConnection;
 use App\Models\MicrosoftGraphAppSetting;
 use App\Models\PbxConnection;
 use App\Models\SnapchatLeadSettings;
@@ -40,11 +47,23 @@ class IntegrationController extends Controller
     private const PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom'];
     private const HEALTH_PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom', 'facebook_lead_ads'];
     private const API_ABILITIES = ['profile:read', 'leads:create', 'tickets:create', 'tickets:reply'];
-    private const CONNECTOR_CATEGORIES = [
-        'lead_capture' => 'Lead Capture',
-        'crm_import' => 'CRM Import',
-        'analytics' => 'Analytics & Reporting',
-        'platform_api' => 'Platform & API',
+
+    /**
+     * Organization-scoped connector rows that can be disabled without deleting them.
+     * The category decides which permission is required to change the state.
+     */
+    private const TOGGLEABLE_CONNECTIONS = [
+        'google_analytics' => ['category' => 'analytics', 'model' => GoogleAnalyticsConnection::class, 'label' => 'Google Analytics property connection', 'audit' => false],
+        'google_search_console' => ['category' => 'analytics', 'model' => GoogleSearchConsoleSite::class, 'label' => 'Google Search Console property connection', 'audit' => false],
+        'hubspot' => ['category' => 'crm_import', 'model' => HubSpotConnection::class, 'label' => 'HubSpot account connection', 'audit' => false],
+        'facebook_lead_ads' => ['category' => 'lead_capture', 'model' => FacebookLeadPage::class, 'label' => 'Facebook Page connection', 'audit' => true],
+        'google_ads_lead_forms' => ['category' => 'lead_capture', 'model' => GoogleAdsLeadSettings::class, 'label' => 'Google Ads lead-form connection', 'audit' => true],
+        'whatsapp_business' => ['category' => 'lead_capture', 'model' => WhatsAppBusinessNumber::class, 'label' => 'WhatsApp Business number', 'audit' => true],
+        'linkedin_lead_gen' => ['category' => 'lead_capture', 'model' => LinkedInLeadSettings::class, 'label' => 'LinkedIn Lead Sync connection', 'audit' => true],
+        'snapchat_lead_ads' => ['category' => 'lead_capture', 'model' => SnapchatLeadSettings::class, 'label' => 'Snapchat lead form connection', 'audit' => true],
+        // Every SEO, web performance and advertising platform shares one table, so the permission
+        // category is resolved from the stored provider row instead of the route parameter.
+        'marketing_platform' => ['category' => 'seo_insights', 'resolve_category_from_row' => true, 'model' => MarketingPlatformConnection::class, 'label' => 'Marketing platform connection', 'audit' => false],
     ];
 
     public function index(Request $request, Entra $entra)
@@ -78,6 +97,12 @@ class IntegrationController extends Controller
             ->values();
         $googleAnalyticsAppSettings = GoogleAnalyticsAppSettings::query()->find(1);
         $googleAnalyticsConnections = GoogleAnalyticsConnection::query()->where('organization_id', $org)->orderBy('property_id')->get();
+        $googleSearchConsoleSites = GoogleSearchConsoleSite::query()->where('organization_id', $org)->orderBy('site_url')->get();
+        $marketingPlatformConnections = MarketingPlatformConnection::query()
+            ->where('organization_id', $org)
+            ->orderBy('provider')
+            ->orderBy('account_identifier')
+            ->get();
         $hubSpotAppSettings = HubSpotAppSettings::query()->find(1);
         $hubSpotConnections = HubSpotConnection::query()->where('organization_id', $org)->whereNotNull('refresh_token')->orderBy('portal_id')->get();
         $calendarAppSettings = CalendarSyncAppSetting::query()->get()->keyBy('provider');
@@ -116,10 +141,19 @@ class IntegrationController extends Controller
             'canManageAnalytics' => $categoryAccess['analytics']['manage'],
             'canViewHubSpot' => $categoryAccess['crm_import']['view'],
             'canManageHubSpot' => $categoryAccess['crm_import']['manage'],
+            'canViewSeoInsights' => $categoryAccess['seo_insights']['view'],
+            'canManageSeoInsights' => $categoryAccess['seo_insights']['manage'],
+            'canViewAdvertising' => $categoryAccess['advertising']['view'],
+            'canManageAdvertising' => $categoryAccess['advertising']['manage'],
+            'canViewSocialAnalytics' => $categoryAccess['social_analytics']['view'],
+            'canManageSocialAnalytics' => $categoryAccess['social_analytics']['manage'],
+            'marketingPlatformCatalog' => MarketingPlatformCatalog::PROVIDERS,
+            'marketingPlatformConnections' => $marketingPlatformConnections,
             'categoryAccess' => $categoryAccess,
-            'connectorCategories' => self::CONNECTOR_CATEGORIES,
+            'connectorCategories' => ConnectorAccess::CATEGORIES,
             'googleAnalyticsAppSettings' => $googleAnalyticsAppSettings,
             'googleAnalyticsConnections' => $googleAnalyticsConnections,
+            'googleSearchConsoleSites' => $googleSearchConsoleSites,
             'hubSpotAppSettings' => $hubSpotAppSettings,
             'hubSpotConnections' => $hubSpotConnections,
             'calendarAppSettings' => $calendarAppSettings,
@@ -163,6 +197,54 @@ class IntegrationController extends Controller
         DB::table('integration_registry')->where('id', $registry)->update(['status' => $next, 'updated_at' => now()]);
         Log::channel('integrations')->info('Integration registry entry status changed.', ['organization_id' => $record->organization_id, 'provider' => $record->provider, 'registry_id' => $registry, 'status' => $next, 'actor_id' => $request->user()->id]);
         return back()->with('success', 'Registry entry marked '.$next.'. This does not change provider runtime configuration.');
+    }
+
+    /** Disable or re-enable one organization connection without deleting its saved configuration. */
+    public function connectionStatus(Request $request, string $provider, int $connectionId)
+    {
+        $config = self::TOGGLEABLE_CONNECTIONS[$provider] ?? null;
+        abort_unless($config, 404);
+
+        if (! empty($config['resolve_category_from_row'])) {
+            /** @var MarketingPlatformConnection $connection */
+            $connection = $config['model']::query()
+                ->where('organization_id', $request->user()->active_organization_id)
+                ->findOrFail($connectionId);
+            $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
+            abort_unless($definition, 404);
+            $this->authorizeCategory($request, $definition['category']);
+            $config['label'] = $definition['name'].' connection';
+        } else {
+            $this->authorizeCategory($request, $config['category']);
+
+            /** @var \Illuminate\Database\Eloquent\Model $connection */
+            $connection = $config['model']::query()
+                ->where('organization_id', $request->user()->active_organization_id)
+                ->findOrFail($connectionId);
+        }
+        $enable = ! $connection->is_active;
+        $connection->forceFill(['is_active' => $enable])->save();
+
+        Log::channel('integrations')->notice('Integration connection '.($enable ? 'enabled' : 'disabled').'.', [
+            'organization_id' => $connection->organization_id,
+            'provider' => $provider,
+            'connection_id' => $connection->id,
+            'actor_id' => $request->user()->id,
+        ]);
+        if ($config['audit']) {
+            AdminAudit::record(
+                'social.'.$provider.'.'.($enable ? 'enabled' : 'disabled'),
+                $config['model'],
+                (int) $connection->id,
+                ['is_active' => ! $enable],
+                ['is_active' => $enable],
+                (int) $connection->organization_id
+            );
+        }
+
+        return back()->with('success', $enable
+            ? $config['label'].' enabled. New provider activity resumes for this connection.'
+            : $config['label'].' disabled. Its saved configuration and history are kept, but new provider activity stops until it is enabled again.');
     }
 
     public function tokenStore(Request $request)
@@ -328,6 +410,7 @@ class IntegrationController extends Controller
         $org = (int) $request->user()->active_organization_id;
         $appSettings = GoogleAnalyticsAppSettings::query()->findOrFail(1);
         $connection = GoogleAnalyticsConnection::query()->where('organization_id', $org)->findOrFail($connectionId);
+        abort_unless($connection->is_active, 422, 'This Google Analytics property connection is disabled. Enable it in Integration & API Management before requesting a report.');
         abort_unless(filled($connection->refresh_token), 422, 'Connect a Google account before requesting a report.');
 
         try {
@@ -350,6 +433,434 @@ class IntegrationController extends Controller
         Log::channel('integrations')->info('Google Analytics property connection removed.', ['organization_id' => $connection->organization_id, 'property_id' => (string) $connection->property_id, 'actor_id' => $request->user()->id]);
 
         return back()->with('success', 'This Google Analytics property connection was removed. Revoke the ERP app in Google Account permissions to revoke provider access as well.');
+    }
+
+    /**
+     * Register one exact Search Console property identifier for this organization.
+     *
+     * Domain properties are stored as sc-domain:example.com; URL-prefix properties are stored exactly
+     * as the full URL, including protocol and any trailing slash, because Google matches them literally.
+     */
+    public function googleSearchConsoleSiteStore(Request $request)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $data = $request->validate([
+            'site_url' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) {
+                $siteUrl = trim((string) $value);
+                $domainProperty = preg_match('/^sc-domain:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i', $siteUrl) === 1;
+                $urlPrefixProperty = preg_match('#^https?://#i', $siteUrl) === 1
+                    && filter_var($siteUrl, FILTER_VALIDATE_URL) !== false;
+                if (! $domainProperty && ! $urlPrefixProperty) {
+                    $fail('Enter the exact Search Console property identifier, such as sc-domain:example.com or https://www.example.com/.');
+                }
+            }],
+            'product_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $org = (int) $request->user()->active_organization_id;
+        $siteUrl = trim($data['site_url']);
+        if (GoogleSearchConsoleSite::query()->where('organization_id', $org)->where('site_url', $siteUrl)->exists()) {
+            return back()->with('success', 'That Search Console property is already added to this organization.');
+        }
+
+        GoogleSearchConsoleSite::query()->create([
+            'organization_id' => $org,
+            'site_url' => $siteUrl,
+            'product_name' => filled($data['product_name'] ?? null) ? $data['product_name'] : null,
+        ]);
+
+        Log::channel('integrations')->info('Google Search Console property added.', [
+            'organization_id' => $org,
+            'site_url' => $siteUrl,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Search Console property added. Connect a Google account that can read it to verify access.');
+    }
+
+    public function googleSearchConsoleOAuthStart(Request $request)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $appSettings = GoogleAnalyticsAppSettings::query()->find(1);
+        $data = $request->validate(['site_id' => ['required', 'integer']]);
+        $site = GoogleSearchConsoleSite::query()
+            ->where('organization_id', $request->user()->active_organization_id)
+            ->findOrFail($data['site_id']);
+        abort_unless(filled($appSettings?->client_id) && filled($appSettings?->client_secret), 422, 'Configure the shared Google OAuth application in the Google Analytics 4 connector before connecting a Search Console property.');
+        abort_unless($site->is_active, 422, 'This Google Search Console property connection is disabled. Enable it before connecting a Google account.');
+
+        $state = Str::random(48);
+        $request->session()->put('integrations.google_search_console.oauth', [
+            'state' => $state,
+            'organization_id' => (int) $request->user()->active_organization_id,
+            'user_id' => (int) $request->user()->id,
+            'site_id' => (int) $site->id,
+        ]);
+        $query = http_build_query([
+            'client_id' => $appSettings->client_id,
+            'redirect_uri' => route('integrations.google-search-console.callback'),
+            'response_type' => 'code',
+            'scope' => 'https://www.googleapis.com/auth/webmasters.readonly',
+            'access_type' => 'offline',
+            'prompt' => 'consent',
+            'state' => $state,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('https://accounts.google.com/o/oauth2/v2/auth?'.$query);
+    }
+
+    public function googleSearchConsoleOAuthCallback(Request $request, GoogleSearchConsoleReporter $reporter)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $data = $request->validate([
+            'state' => ['required', 'string', 'max:128'],
+            'code' => ['nullable', 'string', 'max:2048'],
+            'error' => ['nullable', 'string', 'max:100'],
+        ]);
+        $oauthState = $request->session()->pull('integrations.google_search_console.oauth');
+        abort_unless(
+            is_array($oauthState)
+                && is_string($oauthState['state'] ?? null)
+                && hash_equals($oauthState['state'], $data['state'])
+                && (int) ($oauthState['organization_id'] ?? 0) === (int) $request->user()->active_organization_id
+                && (int) ($oauthState['user_id'] ?? 0) === (int) $request->user()->id
+                && is_int($oauthState['site_id'] ?? null),
+            403,
+            'The Google Search Console authorization state is invalid or expired.'
+        );
+        if (filled($data['error'] ?? null) || blank($data['code'] ?? null)) {
+            return to_route('integrations.sections', ['section' => 'connectors'])->with('warning', 'Google Search Console access was not granted.');
+        }
+
+        $appSettings = GoogleAnalyticsAppSettings::query()->findOrFail(1);
+        try {
+            $response = Http::asForm()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->withOptions(['allow_redirects' => false])
+                ->post('https://oauth2.googleapis.com/token', [
+                    'client_id' => $appSettings->client_id,
+                    'client_secret' => $appSettings->client_secret,
+                    'code' => $data['code'],
+                    'grant_type' => 'authorization_code',
+                    'redirect_uri' => route('integrations.google-search-console.callback'),
+                ]);
+        } catch (ConnectionException $exception) {
+            return $this->providerFailure($request, 'Google Search Console', 'authorization', $exception);
+        }
+
+        if (! $response->successful()) {
+            return $this->providerFailure($request, 'Google Search Console', 'authorization', new ProviderRequestException('Google Search Console', 'authorization', $response->status()));
+        }
+        if (! is_string($response->json('access_token')) || $response->json('access_token') === '') {
+            return $this->providerFailure($request, 'Google Search Console', 'authorization', new ProviderRequestException('Google Search Console', 'authorization'));
+        }
+
+        $site = GoogleSearchConsoleSite::query()
+            ->where('organization_id', $request->user()->active_organization_id)
+            ->findOrFail($oauthState['site_id']);
+        $refreshToken = $response->json('refresh_token') ?: $site->refresh_token;
+        if (! is_string($refreshToken) || $refreshToken === '') {
+            return back()->withErrors(['google_search_console' => 'Google did not return a refresh token. Reconnect and approve offline access.']);
+        }
+        $site->forceFill(['refresh_token' => $refreshToken, 'connected_at' => now()])->save();
+        Log::channel('integrations')->notice('Google Search Console property connected.', [
+            'organization_id' => $site->organization_id,
+            'site_url' => $site->site_url,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        try {
+            $verification = $reporter->verifySite($appSettings, $site);
+        } catch (ConnectionException|ProviderRequestException $exception) {
+            $site->forceFill(['last_checked_at' => now(), 'last_error' => $this->searchConsoleFailureSummary($exception)])->save();
+            Log::channel('integrations')->warning('Google Search Console access verification failed after authorization.', [
+                'organization_id' => $site->organization_id,
+                'site_url' => $site->site_url,
+                'actor_id' => $request->user()->id,
+                'exception' => $exception::class,
+            ]);
+
+            return to_route('integrations.sections', ['section' => 'connectors'])
+                ->with('warning', 'Google Search Console account connected, but site access could not be verified yet: '.$this->searchConsoleFailureSummary($exception).' Choose Verify site access to retry.');
+        }
+
+        $site->forceFill(['last_checked_at' => now(), 'last_error' => null])->save();
+
+        return to_route('integrations.sections', ['section' => 'connectors'])
+            ->with('success', 'Google Search Console connected. Site access verified with '.$verification['permission_level'].' permission.');
+    }
+
+    public function googleSearchConsoleVerify(Request $request, int $siteId, GoogleSearchConsoleReporter $reporter)
+    {
+        $this->authorizeCategory($request, 'analytics', false);
+        $org = (int) $request->user()->active_organization_id;
+        $site = GoogleSearchConsoleSite::query()->where('organization_id', $org)->findOrFail($siteId);
+        abort_unless($site->is_active, 422, 'This Google Search Console property connection is disabled. Enable it before verifying access.');
+        abort_unless(filled($site->refresh_token), 422, 'Connect a Google account before verifying Search Console access.');
+        $appSettings = GoogleAnalyticsAppSettings::query()->findOrFail(1);
+
+        try {
+            $verification = $reporter->verifySite($appSettings, $site);
+        } catch (ConnectionException|ProviderRequestException $exception) {
+            $site->forceFill(['last_checked_at' => now(), 'last_error' => $this->searchConsoleFailureSummary($exception)])->save();
+            Log::channel('integrations')->warning('Google Search Console access verification failed.', [
+                'organization_id' => $org,
+                'site_url' => $site->site_url,
+                'actor_id' => $request->user()->id,
+                'exception' => $exception::class,
+            ]);
+
+            return $this->providerFailure($request, 'Google Search Console', 'site access verification', $exception);
+        }
+
+        $site->forceFill(['last_checked_at' => now(), 'last_error' => null])->save();
+        Log::channel('integrations')->info('Google Search Console access verified.', [
+            'organization_id' => $org,
+            'site_url' => $site->site_url,
+            'permission_level' => $verification['permission_level'],
+            'actor_id' => $request->user()->id,
+        ]);
+
+        $summary = $verification['rows'] > 0
+            ? $verification['period'].': '.$verification['impressions'].' impression(s) and '.$verification['clicks'].' click(s) in the verification window.'
+            : 'No search rows were returned for the '.$verification['period'].' verification window. Google may withhold low-volume searches; access itself is confirmed.';
+
+        return back()->with('success', 'Search Console access verified for '.$verification['site_url'].' ('.$verification['permission_level'].'). '.$summary);
+    }
+
+    public function googleSearchConsoleDisconnect(Request $request, int $siteId)
+    {
+        $this->authorizeCategory($request, 'analytics');
+        $site = GoogleSearchConsoleSite::query()->where('organization_id', $request->user()->active_organization_id)->findOrFail($siteId);
+        $site->delete();
+
+        Log::channel('integrations')->info('Google Search Console property connection removed.', [
+            'organization_id' => $site->organization_id,
+            'site_url' => (string) $site->site_url,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'This Google Search Console property connection was removed. Revoke the ERP app in Google Account permissions to revoke provider access as well.');
+    }
+
+    /**
+     * Save one read-only marketing platform connection with its encrypted credential set.
+     *
+     * The account identifier is validated against the catalog format and stored per organization so
+     * the same provider can be reported for several sites, domains or ad accounts.
+     */
+    public function marketingPlatformStore(Request $request)
+    {
+        $provider = (string) $request->input('provider');
+        $definition = MarketingPlatformCatalog::definition($provider);
+        abort_unless($definition, 404);
+        $this->authorizeCategory($request, $definition['category']);
+
+        $data = $request->validate($this->marketingPlatformRules($definition, true, true));
+        $org = (int) $request->user()->active_organization_id;
+        $identifier = MarketingPlatformCatalog::normalizeIdentifier(
+            $definition['identifier']['format'],
+            (string) $data['account_identifier']
+        );
+        $duplicate = MarketingPlatformConnection::query()
+            ->where('organization_id', $org)
+            ->where('provider', $provider)
+            ->where('account_identifier', $identifier)
+            ->exists();
+        if ($duplicate) {
+            return back()->with('success', 'That '.$definition['name'].' connection is already registered for this organization.');
+        }
+
+        $connection = MarketingPlatformConnection::query()->create([
+            'organization_id' => $org,
+            'provider' => $provider,
+            'account_identifier' => $identifier,
+            'label' => filled($data['label'] ?? null) ? trim((string) $data['label']) : null,
+            'credentials' => $this->marketingPlatformCredentials($definition, (array) ($data['credentials'] ?? [])),
+            'is_active' => true,
+            'connected_at' => now(),
+        ]);
+
+        Log::channel('integrations')->notice('Marketing platform connection created.', [
+            'organization_id' => $org,
+            'provider' => $provider,
+            'connection_id' => $connection->id,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $definition['name'].' connection saved for '.$identifier.'. Credentials are encrypted and never displayed. Run Check access to confirm that '.$definition['name'].' accepts them.');
+    }
+
+    /**
+     * Replace one or more saved credentials without deleting the connection.
+     *
+     * Blank inputs keep the stored value, so a token can be rotated without re-entering the rest.
+     */
+    public function marketingPlatformCredentialsUpdate(Request $request, int $connectionId)
+    {
+        $connection = $this->marketingPlatformConnection($request, $connectionId, true);
+        $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
+        abort_unless($definition, 404);
+
+        $data = $request->validate($this->marketingPlatformRules($definition, false, false));
+        $existing = is_array($connection->credentials) ? $connection->credentials : [];
+        $credentials = $this->marketingPlatformCredentials($definition, (array) ($data['credentials'] ?? []), $existing);
+        if ($credentials === $existing) {
+            return back()->withErrors(['credentials' => 'Enter at least one new credential value to save.']);
+        }
+        foreach ($definition['fields'] as $field => $config) {
+            if (($config['required'] ?? false) && blank($credentials[$field] ?? null)) {
+                return back()->withErrors(['credentials' => 'All required credentials must be saved before this connection can be used.']);
+            }
+        }
+
+        $connection->forceFill(['credentials' => $credentials, 'last_error' => null])->save();
+
+        Log::channel('integrations')->notice('Marketing platform credentials updated.', [
+            'organization_id' => $connection->organization_id,
+            'provider' => (string) $connection->provider,
+            'connection_id' => $connection->id,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $definition['name'].' credentials updated. Run Check access to confirm the new values.');
+    }
+
+    /** Verify the stored credentials with the provider and keep a small, secret-free figure snapshot. */
+    public function marketingPlatformCheck(Request $request, int $connectionId, MarketingPlatformReporter $reporter)
+    {
+        $connection = $this->marketingPlatformConnection($request, $connectionId);
+        $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
+        abort_unless($definition, 404);
+        abort_unless($connection->is_active, 422, 'This '.$definition['name'].' connection is disabled. Enable it before checking access.');
+        abort_unless(is_array($connection->credentials) && $connection->credentials !== [], 422, 'Save the provider credentials before checking access.');
+
+        try {
+            $result = $reporter->check($connection);
+        } catch (ConnectionException|ProviderRequestException $exception) {
+            $connection->forceFill([
+                'last_checked_at' => now(),
+                'last_error' => $this->marketingPlatformFailureSummary($definition['name'], $exception),
+            ])->save();
+            Log::channel('integrations')->warning('Marketing platform access check failed.', [
+                'organization_id' => $connection->organization_id,
+                'provider' => (string) $connection->provider,
+                'connection_id' => $connection->id,
+                'actor_id' => $request->user()->id,
+                'exception' => $exception::class,
+            ]);
+
+            return $this->providerFailure($request, $definition['name'], 'access check', $exception);
+        }
+
+        $connection->forceFill(['last_checked_at' => now(), 'last_error' => null, 'last_summary' => $result])->save();
+        Log::channel('integrations')->info('Marketing platform access check completed.', [
+            'organization_id' => $connection->organization_id,
+            'provider' => (string) $connection->provider,
+            'connection_id' => $connection->id,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $definition['name'].': '.$result['summary']);
+    }
+
+    /** Remove one marketing platform connection; the provider credentials are discarded with it. */
+    public function marketingPlatformDestroy(Request $request, int $connectionId)
+    {
+        $connection = $this->marketingPlatformConnection($request, $connectionId, true);
+        $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
+        abort_unless($definition, 404);
+
+        $organizationId = $connection->organization_id;
+        $provider = (string) $connection->provider;
+        $connection->delete();
+
+        Log::channel('integrations')->notice('Marketing platform connection removed.', [
+            'organization_id' => $organizationId,
+            'provider' => $provider,
+            'connection_id' => $connectionId,
+            'actor_id' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $definition['name'].' connection removed. Revoke the credentials at the provider if they should no longer be usable.');
+    }
+
+    /** Short, secret-free verification failure text stored with the connection and shown in the connector list. */
+    private function searchConsoleFailureSummary(ConnectionException|ProviderRequestException $exception): string
+    {
+        if (! $exception instanceof ProviderRequestException) {
+            return 'Google Search Console could not be reached.';
+        }
+
+        return 'Google Search Console '.$exception->operation.' failed'
+            .($exception->httpStatus ? ' (HTTP '.$exception->httpStatus.')' : '')
+            .'.';
+    }
+
+    /** Resolve one organization marketing platform connection and enforce the category permission. */
+    private function marketingPlatformConnection(Request $request, int $connectionId, bool $manage = false): MarketingPlatformConnection
+    {
+        $this->authorizeUser($request, 'integrations.view');
+        $connection = MarketingPlatformConnection::query()
+            ->where('organization_id', $request->user()->active_organization_id)
+            ->findOrFail($connectionId);
+        $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
+        abort_unless($definition, 404);
+        $this->authorizeCategory($request, $definition['category'], $manage);
+
+        return $connection;
+    }
+
+    /** @param array<string, mixed> $definition */
+    private function marketingPlatformRules(array $definition, bool $includeIdentifier, bool $includeProvider): array
+    {
+        $format = (string) $definition['identifier']['format'];
+        $rules = ['label' => ['nullable', 'string', 'max:120']];
+
+        if ($includeProvider) {
+            $rules['provider'] = ['required', Rule::in(array_keys(MarketingPlatformCatalog::PROVIDERS))];
+        }
+        if ($includeIdentifier) {
+            $rules['account_identifier'] = ['required', 'string', 'max:190', function (string $attribute, mixed $value, \Closure $fail) use ($definition, $format) {
+                if (! MarketingPlatformCatalog::identifierMatches($format, trim((string) $value))) {
+                    $fail('Enter a valid '.$definition['identifier']['label'].'. '.$definition['identifier']['help']);
+                }
+            }];
+        }
+        foreach ($definition['fields'] as $field => $config) {
+            $required = $includeIdentifier && ($config['required'] ?? false);
+            $rules['credentials.'.$field] = [$required ? 'required' : 'nullable', 'string', 'max:2000'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Keep only the catalog fields for this provider and never overwrite a saved value with a blank.
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, mixed>  $input
+     * @param  array<string, string>  $existing
+     * @return array<string, string>
+     */
+    private function marketingPlatformCredentials(array $definition, array $input, array $existing = []): array
+    {
+        $credentials = $existing;
+        foreach (array_keys($definition['fields']) as $field) {
+            $value = $input[$field] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                $credentials[$field] = trim($value);
+            }
+        }
+
+        return $credentials;
+    }
+
+    /** Short, secret-free failure text for a marketing platform access check. */
+    private function marketingPlatformFailureSummary(string $provider, ConnectionException|ProviderRequestException $exception): string
+    {
+        return MarketingPlatformCatalog::failureSummary($provider, $exception);
     }
 
     public function hubSpotAppUpdate(Request $request)
@@ -539,6 +1050,7 @@ class IntegrationController extends Controller
         $appSettings = HubSpotAppSettings::query()->findOrFail(1);
         $connection = HubSpotConnection::query()->where('organization_id', $org)->findOrFail($connectionId);
         $data = $request->validate(['restart' => ['nullable', 'boolean']]);
+        abort_unless($connection->is_active, 422, 'This HubSpot connection is disabled. Enable it in Integration & API Management before importing contacts.');
         abort_unless(filled($connection->refresh_token), 422, 'Connect HubSpot before importing contacts.');
         if (\App\Models\CustomField::query()->where('record_type', 'lead')->where('is_active', true)->where('is_required', true)->exists()) {
             return back()->withErrors(['hubspot_import' => 'HubSpot import does not map required custom CRM lead fields. Configure those fields before importing.']);
@@ -597,9 +1109,9 @@ class IntegrationController extends Controller
                 return ['configuration_missing', 'Administrator Meta app credentials are not configured in Social Media Settings.', null];
             }
 
-            $page = FacebookLeadPage::query()->where('organization_id', $org)->orderBy('id')->first();
+            $page = FacebookLeadPage::query()->where('organization_id', $org)->where('is_active', true)->orderBy('id')->first();
             if (! $page || ! filled($page->access_token)) {
-                return ['configuration_missing', 'No Facebook Page access credential is configured for this organization.', null];
+                return ['configuration_missing', 'No active Facebook Page access credential is configured for this organization.', null];
             }
 
             $version = (string) $settings->graph_api_version;
@@ -660,7 +1172,7 @@ class IntegrationController extends Controller
     private function socialConnectorSettings(Request $request, int $org): array
     {
         $facebookSettings = FacebookLeadSettings::query()->find(1);
-        $facebookPages = FacebookLeadPage::query()->where('organization_id', $org)->orderBy('page_name')->get(['id', 'page_id', 'page_name']);
+        $facebookPages = FacebookLeadPage::query()->where('organization_id', $org)->orderBy('page_name')->get(['id', 'page_id', 'page_name', 'is_active']);
         $discovery = $request->session()->get('social.facebook_discovery_pages', []);
         $discoveryIsCurrent = ($discovery['organization_id'] ?? null) === $org
             && ($discovery['user_id'] ?? null) === (int) $request->user()->id;
@@ -705,22 +1217,42 @@ class IntegrationController extends Controller
     {
         $pbx = PbxConnection::where('organization_id', $org)->where('driver', 'vitalpbx')->count();
         $facebookSettings = FacebookLeadSettings::query()->find(1);
-        $facebookPages = FacebookLeadPage::query()->where('organization_id', $org)->count();
+        $facebookPageRows = FacebookLeadPage::query()->where('organization_id', $org)->get(['id', 'is_active']);
+        $facebookPages = $facebookPageRows->where('is_active', true)->count();
+        $facebookPagesDisabled = $facebookPageRows->where('is_active', false)->count();
         $facebookConfigured = filled($facebookSettings?->app_secret)
             && filled($facebookSettings?->webhook_verify_token)
             && $facebookPages > 0;
-        $googleAdsCount = GoogleAdsLeadSettings::query()->where('organization_id', $org)->count();
-        $whatsappNumbers = WhatsAppBusinessNumber::query()->where('organization_id', $org)->count();
+        $googleAdsRows = GoogleAdsLeadSettings::query()->where('organization_id', $org)->get(['id', 'is_active']);
+        $googleAdsCount = $googleAdsRows->where('is_active', true)->count();
+        $googleAdsDisabledCount = $googleAdsRows->where('is_active', false)->count();
+        $whatsappNumberRows = WhatsAppBusinessNumber::query()->where('organization_id', $org)->get(['id', 'is_active']);
+        $whatsappNumbers = $whatsappNumberRows->where('is_active', true)->count();
+        $whatsappNumbersDisabled = $whatsappNumberRows->where('is_active', false)->count();
         $whatsappConfigured = filled($facebookSettings?->app_secret)
             && filled($facebookSettings?->webhook_verify_token)
             && $whatsappNumbers > 0;
         $linkedinSettings = LinkedInLeadSettings::query()->where('organization_id', $org)->get();
+        $linkedinActive = $linkedinSettings->where('is_active', true);
+        $linkedinDisabledCount = $linkedinSettings->count() - $linkedinActive->count();
         $linkedinAppSettings = LinkedInLeadAppSettings::query()->find(1);
         $snapchatSettings = SnapchatLeadSettings::query()->where('organization_id', $org)->get();
+        $snapchatActive = $snapchatSettings->where('is_active', true);
+        $snapchatDisabledCount = $snapchatSettings->count() - $snapchatActive->count();
         $googleAnalyticsAppSettings = GoogleAnalyticsAppSettings::query()->find(1);
         $googleAnalyticsConnections = GoogleAnalyticsConnection::query()->where('organization_id', $org)->get();
+        $googleAnalyticsActive = $googleAnalyticsConnections->where('is_active', true);
+        $googleAnalyticsDisabledCount = $googleAnalyticsConnections->count() - $googleAnalyticsActive->count();
+        $googleSearchConsoleSites = GoogleSearchConsoleSite::query()->where('organization_id', $org)->get();
+        $googleSearchConsoleActive = $googleSearchConsoleSites->where('is_active', true);
+        $googleSearchConsoleDisabledCount = $googleSearchConsoleSites->count() - $googleSearchConsoleActive->count();
+        $marketingConnections = MarketingPlatformConnection::query()
+            ->where('organization_id', $org)
+            ->get(['id', 'provider', 'is_active']);
         $hubSpotAppSettings = HubSpotAppSettings::query()->find(1);
         $hubSpotConnections = HubSpotConnection::query()->where('organization_id', $org)->whereNotNull('refresh_token')->get();
+        $hubSpotActive = $hubSpotConnections->where('is_active', true);
+        $hubSpotDisabledCount = $hubSpotConnections->count() - $hubSpotActive->count();
         $googleCalendarApp = CalendarSyncAppSetting::query()->where('provider', 'google')->first();
         $microsoftCalendarApp = CalendarSyncAppSetting::query()->where('provider', 'microsoft')->first();
         $googleCalendarConnections = CalendarSyncConnection::query()->where('organization_id', $org)->where('provider', 'google')->count();
@@ -730,24 +1262,41 @@ class IntegrationController extends Controller
             && filled($microsoftGraphAppSettings?->client_secret);
         $sharePointConfigured = $sharePointAppConfigured || $legacyGraphConfigured;
 
-        return [
+        $rows = [
             ['category' => 'platform_api', 'key' => 'vitalpbx', 'name' => 'VitalPBX', 'configured' => (bool) (config('vitalpbx.api_key') && config('vitalpbx.base_url')) || $pbx > 0, 'source' => $pbx ? 'Contact Centre profiles / VITALPBX_API_*' : '.env · VITALPBX_API_*', 'note' => $pbx.' organization PBX profile(s). Health check is a read-only tenants request.'],
             ['category' => 'platform_api', 'key' => 'txtconnect', 'name' => 'TXTConnect', 'configured' => (bool) (config('services.txtconnect.key') && config('services.txtconnect.sender')), 'source' => '.env · TXTCONNECT_*', 'note' => 'SMS sends and provider responses are handled by Module 09. Health probe sends no SMS.'],
             ['category' => 'platform_api', 'key' => 'microsoft365', 'name' => 'Microsoft 365 / Entra', 'configured' => $entra->ready(), 'source' => '.env · ENTRA_*', 'note' => 'Microsoft Entra sign-in configuration. SharePoint Graph settings are managed separately below.'],
             ['category' => 'platform_api', 'key' => 'sharepoint', 'name' => 'SharePoint / Microsoft Graph', 'configured' => $sharePointConfigured, 'source' => $sharePointAppConfigured ? 'Integration & API Management · encrypted app settings' : ($legacyGraphConfigured ? 'Legacy server environment · move settings into Integration & API Management' : 'Integration & API Management'), 'note' => 'App-only, read-only SharePoint access for Knowledge Bank. Grant the app read access only to the intended SharePoint site.'],
             ['category' => 'platform_api', 'key' => 'qdrant', 'name' => 'Qdrant', 'configured' => (bool) (config('knowledge.semantic_enabled') && config('knowledge.qdrant_url')), 'source' => '.env · KNOWLEDGE_QDRANT_*', 'note' => 'Semantic indexing is managed by Module 18. Health check reads collection metadata.'],
-            ['category' => 'lead_capture', 'key' => 'facebook_lead_ads', 'name' => 'Facebook Lead Ads', 'configured' => (bool) $facebookConfigured, 'source' => 'Integration & API Management · encrypted app credentials', 'note' => $facebookPages.' Page mapping(s) for this organization. The status check validates a Page credential; it does not fetch leads.'],
-            ['category' => 'lead_capture', 'key' => 'google_ads_lead_forms', 'name' => 'Google Ads Lead Forms', 'configured' => $googleAdsCount > 0, 'source' => 'Integration & API Management · organization webhook keys', 'note' => $googleAdsCount.' webhook connection(s). Test payloads are acknowledged without creating leads.'],
-            ['category' => 'lead_capture', 'key' => 'whatsapp_business', 'name' => 'WhatsApp Business', 'configured' => (bool) $whatsappConfigured, 'source' => 'Integration & API Management · Meta webhook and organization number mappings', 'note' => $whatsappNumbers.' number(s) mapped. First inbound messages create one CRM lead per contact and number.'],
-            ['category' => 'lead_capture', 'key' => 'linkedin_lead_gen', 'name' => 'LinkedIn Lead Gen Forms', 'configured' => (bool) (filled($linkedinAppSettings?->app_secret) && $linkedinSettings->contains(fn ($connection) => filled($connection->access_token) && filled($connection->subscription_id))), 'source' => 'Integration & API Management · encrypted app secret and organization account tokens', 'note' => $linkedinSettings->count().' sponsored account connection(s).'],
-            ['category' => 'lead_capture', 'key' => 'snapchat_lead_ads', 'name' => 'Snapchat Lead Ads', 'configured' => $snapchatSettings->contains(fn ($connection) => filled($connection->integration_id) && filled($connection->webhook_secret)), 'source' => 'Integration & API Management · encrypted organization account credentials', 'note' => $snapchatSettings->count().' form connection(s).'],
-            ['category' => 'analytics', 'key' => 'google_analytics', 'name' => 'Google Analytics 4', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleAnalyticsConnections->contains(fn ($connection) => filled($connection->refresh_token))), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $googleAnalyticsConnections->count().' GA4 property connection(s) · read-only reports for the last 28 complete days.'],
-            ['category' => 'crm_import', 'key' => 'hubspot', 'name' => 'HubSpot CRM', 'configured' => (bool) (filled($hubSpotAppSettings?->client_id) && filled($hubSpotAppSettings?->client_secret) && $hubSpotConnections->isNotEmpty()), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $hubSpotConnections->count().' HubSpot account connection(s) · manual, read-only contact import into ERP leads.'],
+            ['category' => 'lead_capture', 'key' => 'facebook_lead_ads', 'name' => 'Facebook Lead Ads', 'configured' => (bool) $facebookConfigured, 'source' => 'Integration & API Management · encrypted app credentials', 'note' => $facebookPages.' active Page mapping(s) for this organization'.($facebookPagesDisabled ? ' · '.$facebookPagesDisabled.' disabled' : '').'. The status check validates a Page credential; it does not fetch leads.'],
+            ['category' => 'lead_capture', 'key' => 'google_ads_lead_forms', 'name' => 'Google Ads Lead Forms', 'configured' => $googleAdsCount > 0, 'source' => 'Integration & API Management · organization webhook keys', 'note' => $googleAdsCount.' active webhook connection(s)'.($googleAdsDisabledCount ? ' · '.$googleAdsDisabledCount.' disabled' : '').'. Test payloads are acknowledged without creating leads.'],
+            ['category' => 'lead_capture', 'key' => 'whatsapp_business', 'name' => 'WhatsApp Business', 'configured' => (bool) $whatsappConfigured, 'source' => 'Integration & API Management · Meta webhook and organization number mappings', 'note' => $whatsappNumbers.' active number(s) mapped'.($whatsappNumbersDisabled ? ' · '.$whatsappNumbersDisabled.' disabled' : '').'. First inbound messages create one CRM lead per contact and number.'],
+            ['category' => 'lead_capture', 'key' => 'linkedin_lead_gen', 'name' => 'LinkedIn Lead Gen Forms', 'configured' => (bool) (filled($linkedinAppSettings?->app_secret) && $linkedinActive->contains(fn ($connection) => filled($connection->access_token) && filled($connection->subscription_id))), 'source' => 'Integration & API Management · encrypted app secret and organization account tokens', 'note' => $linkedinActive->count().' active sponsored account connection(s)'.($linkedinDisabledCount ? ' · '.$linkedinDisabledCount.' disabled' : '').'.'],
+            ['category' => 'lead_capture', 'key' => 'snapchat_lead_ads', 'name' => 'Snapchat Lead Ads', 'configured' => $snapchatActive->contains(fn ($connection) => filled($connection->integration_id) && filled($connection->webhook_secret)), 'source' => 'Integration & API Management · encrypted organization account credentials', 'note' => $snapchatActive->count().' active form connection(s)'.($snapchatDisabledCount ? ' · '.$snapchatDisabledCount.' disabled' : '').'.'],
+            ['category' => 'analytics', 'key' => 'google_analytics', 'name' => 'Google Analytics 4', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleAnalyticsActive->contains(fn ($connection) => filled($connection->refresh_token))), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $googleAnalyticsActive->count().' active GA4 property connection(s)'.($googleAnalyticsDisabledCount ? ' · '.$googleAnalyticsDisabledCount.' disabled' : '').' · read-only reports for the last 28 complete days.'],
+            ['category' => 'analytics', 'key' => 'google_search_console', 'name' => 'Google Search Console', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleSearchConsoleActive->contains(fn ($site) => filled($site->refresh_token))), 'source' => 'Integrations · shared encrypted Google OAuth application', 'note' => $googleSearchConsoleActive->count().' active Search Console property connection(s)'.($googleSearchConsoleDisabledCount ? ' · '.$googleSearchConsoleDisabledCount.' disabled' : '').' · read-only site access verification with the webmasters.readonly scope.'],
+            ['category' => 'crm_import', 'key' => 'hubspot', 'name' => 'HubSpot CRM', 'configured' => (bool) (filled($hubSpotAppSettings?->client_id) && filled($hubSpotAppSettings?->client_secret) && $hubSpotActive->isNotEmpty()), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $hubSpotActive->count().' active HubSpot account connection(s)'.($hubSpotDisabledCount ? ' · '.$hubSpotDisabledCount.' disabled' : '').' · manual, read-only contact import into ERP leads.'],
             ['category' => 'platform_api', 'key' => 'google_calendar', 'name' => 'Google Calendar', 'configured' => (bool) (filled($googleCalendarApp?->client_id) && filled($googleCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $googleCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],
             ['category' => 'platform_api', 'key' => 'microsoft_calendar', 'name' => 'Outlook Calendar', 'configured' => (bool) (filled($microsoftCalendarApp?->client_id) && filled($microsoftCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $microsoftCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],
             ['category' => 'platform_api', 'key' => 'ussd', 'name' => 'USSD Manager', 'configured' => false, 'source' => 'Separate USSD Manager', 'note' => 'No request payloads or secrets are sent by this ERP.'],
             ['category' => 'platform_api', 'key' => 'custom', 'name' => 'Custom API / Webhook', 'configured' => false, 'source' => 'Organization registry', 'note' => 'Registry entries are descriptive; arbitrary URLs are never probed.'],
         ];
+
+        foreach (MarketingPlatformCatalog::PROVIDERS as $providerKey => $definition) {
+            $providerRows = $marketingConnections->where('provider', $providerKey);
+            $active = $providerRows->where('is_active', true)->count();
+            $disabled = $providerRows->count() - $active;
+            $rows[] = [
+                'category' => $definition['category'],
+                'key' => $providerKey,
+                'name' => $definition['name'],
+                'configured' => $active > 0,
+                'source' => 'Integrations · encrypted provider credentials',
+                'note' => $active.' active connection(s)'.($disabled ? ' · '.$disabled.' disabled' : '').' · '.$definition['retrieves'].'. Read-only access check; nothing is written to '.$definition['name'].'.',
+            ];
+        }
+
+        return $rows;
     }
 
     private function providerFailure(
@@ -778,7 +1327,7 @@ class IntegrationController extends Controller
     {
         abort_unless(app(Modules::class)->enabled('integrations'), 404);
         $user = $request->user();
-        $categoryPermissions = collect(array_keys(self::CONNECTOR_CATEGORIES))
+        $categoryPermissions = collect(array_keys(ConnectorAccess::CATEGORIES))
             ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
             ->all();
         $permitted = $user && ($permission === 'integrations.view'
@@ -793,7 +1342,7 @@ class IntegrationController extends Controller
         $this->authorizeUser($request, 'integrations.view');
         $access = $this->categoryAccess($request->user())[$category] ?? null;
         abort_unless(
-            isset(self::CONNECTOR_CATEGORIES[$category], $access)
+            isset(ConnectorAccess::CATEGORIES[$category], $access)
                 && $access[$manage ? 'manage' : 'view'],
             403
         );
@@ -809,34 +1358,9 @@ class IntegrationController extends Controller
         );
     }
 
+    /** Category view/manage access resolved by the shared connector permission rules. */
     private function categoryAccess(User $user): array
     {
-        $categoryPermissionNames = collect(array_keys(self::CONNECTOR_CATEGORIES))
-            ->flatMap(fn ($category) => ["integrations.category.{$category}.view", "integrations.category.{$category}.manage"])
-            ->all();
-        $hasCategoryGrants = $user->canAny($categoryPermissionNames);
-        $globalView = $user->canAny(['integrations.view', 'integrations.manage']);
-        $globalManage = $user->can('integrations.manage');
-
-        $access = [];
-        foreach (array_keys(self::CONNECTOR_CATEGORIES) as $category) {
-            $manage = $user->isSuperAdmin()
-                || $globalManage
-                || $user->can("integrations.category.{$category}.manage")
-                || (! $hasCategoryGrants && $category === 'lead_capture' && $user->can('social.settings.manage'));
-            $legacyCategoryView = ! $hasCategoryGrants && (
-                $globalView
-                || ($category === 'lead_capture' && $user->can('social.settings.manage'))
-                || ($category === 'platform_api' && $user->canAny(['integrations.tokens.manage', 'integrations.health.check']))
-            );
-            $access[$category] = [
-                'view' => $manage
-                    || $user->can("integrations.category.{$category}.view")
-                    || $legacyCategoryView,
-                'manage' => $manage,
-            ];
-        }
-
-        return $access;
+        return ConnectorAccess::map($user);
     }
 }

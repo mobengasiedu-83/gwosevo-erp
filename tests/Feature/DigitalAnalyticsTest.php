@@ -232,6 +232,7 @@ class DigitalAnalyticsTest extends TestCase
             'Affiliates & referrals',
             'Contact preferences',
             'Website & App Analytics',
+            'Connector Insights',
         ], $marketing);
         $this->assertContains('Connector settings', $integration);
         $this->assertNotContains('Connector settings', $marketing);
@@ -245,6 +246,40 @@ class DigitalAnalyticsTest extends TestCase
 
         $response = $this->actingAsVerified($connectorManager)->get(route('marketing.analytics.index'))->assertOk();
         $this->assertSame(1, substr_count($response->getContent(), 'data-navigation-label="Connector settings"'));
+    }
+
+    public function test_disabled_property_connections_are_excluded_from_figures_and_cannot_be_synced(): void
+    {
+        Http::fake();
+        $this->configureProvider();
+        GoogleAnalyticsConnection::create([
+            'organization_id' => $this->organization->id,
+            'property_id' => '111222333',
+            'product_name' => 'Active Product',
+            'refresh_token' => 'ga-refresh-token-test',
+        ]);
+        $disabled = GoogleAnalyticsConnection::create([
+            'organization_id' => $this->organization->id,
+            'property_id' => '222333444',
+            'product_name' => 'Paused Product',
+            'refresh_token' => 'ga-refresh-token-test',
+            'is_active' => false,
+        ]);
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index'))
+            ->assertOk()
+            ->assertSee('Paused Product')
+            ->assertSee('are disabled and excluded from the figures on this page');
+
+        $this->actingAsVerified($this->administrator)
+            ->from(route('marketing.analytics.index'))
+            ->post(route('marketing.analytics.sync'), ['connection' => $disabled->id])
+            ->assertRedirect(route('marketing.analytics.index'))
+            ->assertSessionHasErrors('analytics');
+
+        $this->assertSame(0, GoogleAnalyticsSnapshot::query()->count());
+        Http::assertNothingSent();
     }
 
     private function configureProvider(): void

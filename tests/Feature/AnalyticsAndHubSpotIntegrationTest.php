@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Integrations\GoogleAnalyticsSyncService;
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleAnalyticsConnection;
 use App\Models\HubSpotAppSettings;
@@ -470,6 +471,106 @@ class AnalyticsAndHubSpotIntegrationTest extends TestCase
             2,
             GoogleAnalyticsConnection::query()->where('organization_id', $this->organization->id)->count()
         );
+    }
+
+    public function test_google_analytics_connection_can_be_disabled_and_reenabled_without_deleting_it(): void
+    {
+        Http::fake();
+        GoogleAnalyticsAppSettings::create([
+            'id' => 1,
+            'client_id' => 'ga-client-id-test',
+            'client_secret' => 'ga-client-secret-test',
+        ]);
+        $connection = GoogleAnalyticsConnection::create([
+            'organization_id' => $this->organization->id,
+            'property_id' => '123456789',
+            'refresh_token' => 'ga-refresh-token-test',
+        ]);
+        $statusUrl = route('integrations.connections.status', ['provider' => 'google_analytics', 'connectionId' => $connection->id]);
+
+        $this->actingAsVerified($this->integrationManager)->put($statusUrl)->assertRedirect();
+
+        $this->assertFalse($connection->fresh()->is_active);
+        $this->assertDatabaseHas('google_analytics_connections', ['id' => $connection->id, 'property_id' => '123456789']);
+        $this->assertSame('ga-refresh-token-test', $connection->fresh()->refresh_token);
+
+        $this->actingAsVerified($this->integrationManager)
+            ->get(route('integrations.sections', ['section' => 'connectors']))
+            ->assertOk()
+            ->assertSee('GA4 Property 123456789')
+            ->assertSee('Disabled')
+            ->assertSee('Enable connection');
+
+        $this->actingAsVerified($this->integrationManager)
+            ->post(route('integrations.google-analytics.report', $connection->id))
+            ->assertStatus(422);
+
+        $result = app(GoogleAnalyticsSyncService::class)->syncOrganization($this->organization->id);
+        $this->assertSame(0, $result['synced']);
+        $this->assertSame([], $result['failed']);
+        Http::assertNothingSent();
+
+        $this->actingAsVerified($this->integrationManager)->put($statusUrl)->assertRedirect();
+        $this->assertTrue($connection->fresh()->is_active);
+    }
+
+    public function test_hubspot_connection_can_be_disabled_without_deleting_it_and_blocks_imports(): void
+    {
+        Http::fake();
+        HubSpotAppSettings::create([
+            'id' => 1,
+            'client_id' => 'hubspot-client-id-test',
+            'client_secret' => 'hubspot-client-secret-test',
+        ]);
+        $connection = HubSpotConnection::create([
+            'organization_id' => $this->organization->id,
+            'portal_id' => '1234567',
+            'refresh_token' => 'hubspot-refresh-token-test',
+        ]);
+        $statusUrl = route('integrations.connections.status', ['provider' => 'hubspot', 'connectionId' => $connection->id]);
+
+        $this->actingAsVerified($this->integrationManager)->put($statusUrl)->assertRedirect();
+        $this->assertFalse($connection->fresh()->is_active);
+        $this->assertDatabaseHas('hubspot_connections', ['id' => $connection->id, 'portal_id' => '1234567']);
+
+        $this->actingAsVerified($this->integrationManager)
+            ->post(route('integrations.hubspot.import', $connection->id))
+            ->assertStatus(422);
+
+        $this->actingAsVerified($this->integrationManager)
+            ->get(route('integrations.sections', ['section' => 'connectors']))
+            ->assertOk()
+            ->assertSee('HubSpot account 1234567')
+            ->assertSee('Enable connection');
+
+        $this->actingAsVerified($this->integrationManager)->put($statusUrl)->assertRedirect();
+        $this->assertTrue($connection->fresh()->is_active);
+    }
+
+    public function test_view_only_permissions_and_other_organizations_cannot_change_a_connection_state(): void
+    {
+        $analyticsViewer = $this->userFor($this->organization, 'Analytics Viewer', ['integrations.category.analytics.view']);
+        $connection = GoogleAnalyticsConnection::create([
+            'organization_id' => $this->organization->id,
+            'property_id' => '555666777',
+            'refresh_token' => 'ga-refresh-token-test',
+        ]);
+        $statusUrl = route('integrations.connections.status', ['provider' => 'google_analytics', 'connectionId' => $connection->id]);
+
+        $this->actingAsVerified($analyticsViewer)->put($statusUrl)->assertForbidden();
+        $this->assertTrue($connection->fresh()->is_active);
+
+        $otherOrganization = Organization::create(['name' => 'Other Organization', 'code' => 'OTHER']);
+        $foreignConnection = GoogleAnalyticsConnection::create([
+            'organization_id' => $otherOrganization->id,
+            'property_id' => '888999000',
+            'refresh_token' => 'other-refresh-token-test',
+        ]);
+
+        $this->actingAsVerified($this->integrationManager)
+            ->put(route('integrations.connections.status', ['provider' => 'google_analytics', 'connectionId' => $foreignConnection->id]))
+            ->assertNotFound();
+        $this->assertTrue($foreignConnection->fresh()->is_active);
     }
 
     private function userFor(Organization $organization, string $roleName, array $permissions = []): User
