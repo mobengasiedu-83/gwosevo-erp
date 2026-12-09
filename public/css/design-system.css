@@ -96,8 +96,7 @@
    one of them back to the meta size. */
 .workspace-content :is(
     .eyebrow, .status, .status-badge, .badge,
-    .metric-top, .metric-caption, .date-chip,
-    .hero-kicker, .pipeline-label, .pipeline-label strong, .pipeline-note,
+    .metric-top, .metric-caption, .date-chip, .pipeline-label, .pipeline-label strong, .pipeline-note,
     .quick-search kbd, .lead-avatar,
     .account-summary strong, .account-summary small,
     .lead-person strong, .lead-person small,
@@ -116,7 +115,6 @@
 .workspace-chip strong,
 .workspace-chip small,
 .workspace-footer,
-.sidebar-note p,
 .grid-form label > .help,
 .auth-content :is(
     .auth-eyebrow, .auth-form-eyebrow, .auth-topline, .auth-security-note,

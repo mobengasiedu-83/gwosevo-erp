@@ -49,7 +49,7 @@ The additive migration was applied to local MySQL. Before/after account fingerpr
 
 ## Visual system
 
-The public gwosevo.com stylesheet defines green `#449E37`, red `#DB0D1B`, yellow `#F4D80A`, charcoal `#231F20`, Poppins headings and Inter body type. The ERP applies these tokens with locally hosted official logo/hero imagery and fonts, responsive sidebar/topbar navigation, search-driven quick navigation, account controls, readable forms/tables, empty/error/success states and subtle motion. Reduced-motion preferences disable animation. Mobile navigation supports keyboard dismissal and focus containment; dialogs use native focus management.
+The public gwosevo.com stylesheet defines green `#449E37`, red `#DB0D1B`, yellow `#F4D80A`, charcoal `#231F20`, Poppins headings and Inter body type. The ERP applies these tokens with locally hosted official logo imagery and fonts, a corporate internal-dashboard treatment (data-first screens with no promotional banners, stock photography or marketing calls to action in the signed-in workspace), responsive sidebar/topbar navigation, search-driven quick navigation, account controls, readable forms/tables, empty/error/success states and subtle motion. Reduced-motion preferences disable animation. Mobile navigation supports keyboard dismissal and focus containment; dialogs use native focus management.
 
 Assets are sourced from the GWO SEVO public website and Google Fonts. Font license notices are stored beside the fonts. Refer to `public/images/brand/SOURCES.md` for asset provenance.
 

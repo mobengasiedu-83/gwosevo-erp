@@ -4,7 +4,9 @@ Workspace is the signed-in user's personal starting point. Open its six destinat
 
 ## My Dashboard
 
-The dashboard shows personal open and overdue task totals, approval decisions waiting for the user, today's personal calendar events, and unread notifications. Cards open the matching Workspace page. Users can show or hide the personal task, approval, calendar and notification cards; that selection is saved to their account. Other organization summaries remain subject to each module's permissions.
+The dashboard is an internal staff summary. It opens with the signed-in user's greeting and the current date, then their own open and overdue task totals, approval decisions waiting for them, today's personal calendar events and unread notifications. Cards open the matching Workspace page. Below the summary are module panels allowed by the user's permissions, quick actions for common tasks, recent activity and account controls. Users can show or hide the personal task, approval, calendar and notification cards; that selection is saved to their account. Other organization summaries remain subject to each module's permissions.
+
+The screen is styled as a corporate internal dashboard: data, controls and records only. It carries no promotional banner, stock photography or marketing calls to action, so it stays consistent with the rest of the signed-in workspace.
 
 ## My Tasks
 

@@ -50,7 +50,6 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 @endforeach
 </nav>
 <a class="sidebar-link sidebar-manual-link {{ request()->routeIs('user-manual') ? 'is-active' : '' }}" href="{{ route('user-manual') }}" @if(request()->routeIs('user-manual')) aria-current="page" @endif title="User manual" data-navigation-label="User manual"><x-ui.icon name="file" /><span>User manual</span></a>
-<div class="sidebar-note"><x-ui.icon name="leaf" /><p>Connected teams.<br><strong>Stronger outcomes.</strong></p><span class="brand-stripes"><i></i><i></i><i></i></span></div>
 <form method="POST" action="{{ route('logout') }}" class="sidebar-signout">
 @csrf<button aria-label="Sign out"><x-ui.icon name="logout" /><span>Sign out</span></button></form>
 </aside>
@@ -80,7 +79,7 @@ $unreadNotificationCount = auth()->user()->unreadNotifications()->count();
 @endif
 {!! $slot ?? $__env->yieldContent('content') !!}
 </main>
-<footer class="workspace-footer"><span>© {{ now()->year }} GWO SEVO Solutions</span><span><i></i> One connected workspace</span></footer>
+<footer class="workspace-footer"><span>© {{ now()->year }} GWO SEVO Solutions</span><span><i></i> Internal system</span></footer>
 </div>
 <dialog class="command-dialog" id="workspace-command"><div class="command-input"><x-ui.icon name="search" /><input type="search" data-command-search aria-label="Search workspace pages" placeholder="Where would you like to go?" autocomplete="off"><button class="icon-button" data-command-close aria-label="Close quick navigation"><x-ui.icon name="close" /></button></div><div class="command-results">
 @foreach($navigation as $group => $links)

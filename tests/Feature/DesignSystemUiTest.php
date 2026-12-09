@@ -46,6 +46,21 @@ class DesignSystemUiTest extends TestCase
         }
     }
 
+    public function test_dashboard_presents_an_internal_summary_without_promotional_imagery(): void
+    {
+        $this->actingAsVerified($this->admin);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('workspace-home-metrics', false)
+            ->assertSee('Customize dashboard')
+            ->assertDontSee('overview-hero', false)
+            ->assertDontSee('images/brand/workspace.webp', false)
+            ->assertDontSee('Capture a lead')
+            ->assertDontSee('Explore CRM')
+            ->assertDontSee('Stronger outcomes');
+    }
+
     public function test_guests_receive_the_same_stylesheet_on_the_sign_in_shell(): void
     {
         $this->get('/login')

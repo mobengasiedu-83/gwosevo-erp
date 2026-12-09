@@ -78,7 +78,7 @@ New staff normally receive an email invitation. Open that link, enter and confir
 
 ### Use the workspace
 
-- **Overview** is the dashboard. Lead totals, pipeline, follow-ups, activity and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
+- **Overview** is the dashboard. It opens with your greeting and your own task, approval, calendar and notification totals, followed by module panels, quick actions and recent activity. Lead totals, pipeline, follow-ups and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
 - The dark sidebar groups pages under Workspace, Commercial, Governance, Administration and Account. Integration & API Management has its own sidebar group; status, connector setup, registry, API tokens and health history each open on a separate page, with links shown according to your permissions.
 - Click a group heading to expand it. Other groups collapse automatically; the current section opens on page load.
 - On desktop, use the top-left menu button to switch between the full sidebar and the icon rail. The browser remembers that preference. Hover over a compact icon to see its label.
