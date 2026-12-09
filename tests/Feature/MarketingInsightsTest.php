@@ -115,6 +115,9 @@ class MarketingInsightsTest extends TestCase
             ->assertSee('Followers by account')
             ->assertSee('Reach · last 7 complete days')
             ->assertSee('@gwosevo_uk')
+            ->assertSee('insight-provider', false)
+            ->assertSee('data-countup="13500"', false)
+            ->assertSee('--bar-index: 0', false)
             ->assertDontSee('Bing Webmaster Tools');
 
         $this->actingAsVerified($this->analyst)

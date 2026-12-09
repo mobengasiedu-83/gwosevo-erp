@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\ReferenceTransferController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DigitalAnalyticsController;
+use App\Http\Controllers\ConnectorReportingController;
+use App\Http\Controllers\SearchPerformanceController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Controllers\CalendarSyncController;
 use App\Http\Controllers\GroupOverviewController;
@@ -379,6 +381,22 @@ Route::middleware('auth')->group(function () {
         Route::get('/{category}', [MarketingInsightsController::class, 'index'])
             ->whereIn('category', ['analytics', 'seo_insights', 'advertising', 'social_analytics'])
             ->name('category');
+    });
+    Route::prefix('marketing/search-performance')->name('marketing.search-performance.')->group(function () {
+        Route::get('/', [SearchPerformanceController::class, 'index'])->name('index');
+        Route::post('/load', [SearchPerformanceController::class, 'load'])->middleware('throttle:6,1')->name('load');
+    });
+    Route::prefix('marketing/connectors')->name('marketing.connectors.')->group(function () {
+        Route::get('/', [ConnectorReportingController::class, 'index'])->name('index');
+        Route::get('/{provider}/{connection}', [ConnectorReportingController::class, 'show'])
+            ->where('provider', '[a-z0-9_]+')
+            ->whereNumber('connection')
+            ->name('show');
+        Route::post('/{provider}/{connection}/refresh', [ConnectorReportingController::class, 'refresh'])
+            ->where('provider', '[a-z0-9_]+')
+            ->whereNumber('connection')
+            ->middleware('throttle:6,1')
+            ->name('refresh');
     });
     Route::prefix('social')->name('social.')->group(function () {
         Route::get('/', [SocialMediaController::class, 'dashboard'])->name('dashboard');

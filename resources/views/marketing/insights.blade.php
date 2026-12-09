@@ -30,32 +30,32 @@
 </section>
 @else
 
-<section class="analytics-kpi-grid">
+<section class="analytics-kpi-grid" data-reveal>
     <article class="analytics-kpi">
         <span>Connected accounts</span>
-        <strong>{{ number_format($totals['accounts']) }}</strong>
+        <strong data-countup="{{ $totals['accounts'] }}">{{ number_format($totals['accounts']) }}</strong>
         <p class="analytics-kpi-compare">across {{ count($board['groups']) }} connector group(s)</p>
     </article>
     <article class="analytics-kpi">
         <span>Accounts reporting figures</span>
-        <strong>{{ number_format($totals['reporting']) }}</strong>
+        <strong data-countup="{{ $totals['reporting'] }}">{{ number_format($totals['reporting']) }}</strong>
         <p class="analytics-kpi-compare">{{ $totals['accounts'] - $totals['reporting'] }} connection(s) have no stored snapshot yet</p>
     </article>
     <article class="analytics-kpi">
         <span>Metrics tracked</span>
-        <strong>{{ number_format($totals['metrics']) }}</strong>
+        <strong data-countup="{{ $totals['metrics'] }}">{{ number_format($totals['metrics']) }}</strong>
         <p class="analytics-kpi-compare">distinct figures stored by the access checks</p>
     </article>
     <article class="analytics-kpi">
         <span>Failing checks</span>
-        <strong>{{ number_format($totals['failing']) }}</strong>
+        <strong data-countup="{{ $totals['failing'] }}">{{ number_format($totals['failing']) }}</strong>
         <p class="analytics-kpi-compare">{{ $totals['checked_at'] ? 'Latest check '.$totals['checked_at']->format('Y-m-d H:i') : 'No access check stored yet' }}</p>
     </article>
 </section>
 
 
 @foreach($board['groups'] as $groupKey => $group)
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>{{ $group['name'] }}</h2>
@@ -113,7 +113,7 @@
     'advertising' => 'spend, impressions, clicks and reported leads',
     'social_analytics' => 'followers, reach, engagement, watch time and delivery bandwidth',
 ])
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Where each figure comes from</h2>
@@ -128,6 +128,11 @@
                     <td>Google Analytics 4</td>
                     <td><a href="{{ route('marketing.analytics.index') }}">Website &amp; app analytics</a> — 28-day sessions, active users, key events and channel mix</td>
                     <td>Integration &amp; API Management → Connector settings → Google Analytics 4</td>
+                </tr>
+                <tr>
+                    <td>Google Search Console</td>
+                    <td><a href="{{ route('marketing.search-performance.index') }}">Search performance</a> — settled clicks, impressions, CTR, average position, top queries and pages</td>
+                    <td>Integration &amp; API Management → Connector settings → Analytics &amp; Reporting → Google Search Console</td>
                 </tr>
                 @foreach($categories as $key => $name)
                 <tr>

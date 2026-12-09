@@ -7,6 +7,7 @@ use App\Domain\Administration\Modules;
 use App\Domain\CRM\LeadService;
 use App\Domain\Identity\Entra;
 use App\Domain\Integrations\ConnectorAccess;
+use App\Domain\Integrations\ConnectorReporting;
 use App\Domain\Integrations\GoogleAnalyticsReporter;
 use App\Domain\Integrations\GoogleSearchConsoleReporter;
 use App\Domain\Integrations\HubSpotContactImporter;
@@ -728,7 +729,7 @@ class IntegrationController extends Controller
     }
 
     /** Verify the stored credentials with the provider and keep a small, secret-free figure snapshot. */
-    public function marketingPlatformCheck(Request $request, int $connectionId, MarketingPlatformReporter $reporter)
+    public function marketingPlatformCheck(Request $request, int $connectionId, MarketingPlatformReporter $reporter, ConnectorReporting $reporting)
     {
         $connection = $this->marketingPlatformConnection($request, $connectionId);
         $definition = MarketingPlatformCatalog::definition((string) $connection->provider);
@@ -755,6 +756,8 @@ class IntegrationController extends Controller
         }
 
         $connection->forceFill(['last_checked_at' => now(), 'last_error' => null, 'last_summary' => $result])->save();
+        // Keep every reading so Connector Reporting can show a trend for this account.
+        $reporting->record($connection, $result, 'check');
         Log::channel('integrations')->info('Marketing platform access check completed.', [
             'organization_id' => $connection->organization_id,
             'provider' => (string) $connection->provider,

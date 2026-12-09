@@ -4,7 +4,7 @@
 
 ## Access
 
-The module appears in the sidebar as **Marketing & Digital Analytics**, with **Marketing Dashboard** and its child sections — **Campaigns**, **Landing pages**, **Affiliates & referrals** and **Contact preferences** — followed by **Website & App Analytics** and **Connector Insights**. Each child section opens the same dashboard at `/marketing?section=<name>` and shows only its own panel, so a colleague can bookmark the section they use. Connector configuration is not part of this menu: every connector and API integration setting stays in **Integration & API Management** (see Module 21). The dashboard is the same campaign workspace previously reached from Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
+The module appears in the sidebar as **Marketing & Digital Analytics**, with **Marketing Dashboard** and its child sections — **Campaigns**, **Landing pages**, **Affiliates & referrals** and **Contact preferences** — followed by **Website & App Analytics**, **Search Performance**, **Connector Insights** and **Connector Reporting**. Each child section opens the same dashboard at `/marketing?section=<name>` and shows only its own panel, so a colleague can bookmark the section they use. Connector configuration is not part of this menu: every connector and API integration setting stays in **Integration & API Management** (see Module 21). The dashboard is the same campaign workspace previously reached from Commercial → **Marketing campaigns**. The active Administrator role is the application superadmin and receives all registered permissions, including the Module 10 permissions. Other roles need `marketing.view` and the relevant management permissions:
 
 - `marketing.manage` — create campaigns and update status, owner, and actual spend.
 - `marketing.tasks.manage` — add, complete, or reopen campaign tasks.
@@ -44,9 +44,11 @@ An organization with no campaigns sees an empty state instead of an empty chart,
 1. Open **Marketing & Digital Analytics → Website & App Analytics**.
 2. Choose **Load latest 28-day figures** to request the report for every connected property, or for the property currently filtered. The request uses the connector's encrypted refresh token.
 3. The stored snapshot shows sessions, active users and key events for the last 28 complete days, the percentage change against the previous 28 days, the daily sessions chart, the channel-group breakdown, and a per-product table.
-4. Read the daily sessions chart by its numbers: each day carries a session figure above its marker, the vertical axis is labelled in whole sessions up to a rounded maximum, the horizontal axis shows the first, middle and last date, and the header states the period, the session total and the highest day. Hovering or focusing a marker shows the exact date, sessions and active users, and **Show the daily numbers** opens the same figures as a scrollable table.
+4. Read the daily sessions chart by its numbers: the header states the period, the session total, the highest day and the daily average, and the highest day keeps its value above the marker. Hover or focus the chart to show a crosshair and a read-out for the nearest day with its sessions, active users and difference from the daily average; with the chart focused, the left and right arrow keys step through the days, Home and End jump to the first and last day, and Escape clears the read-out. The **Sessions** and **Average …** buttons in the chart legend hide or show those layers, and **Show the daily numbers** opens the same figures as a scrollable table.
 5. Map each property to its product name, platform, business owner and technical owner so colleagues select a product instead of a GA4 property ID.
 6. Choose the sync frequency per property: **On demand only**, **Daily (scheduled)** or **Hourly (scheduled)**.
+
+The channel donut is drawn as an SVG ring. Pointing at a slice or at its comparison bar highlights both and temporarily replaces the centre total with that channel's sessions and share; the channel-detail table highlights the matching row. Every figure is rendered on the server, so without JavaScript the page still shows all the numbers, the labelled peak and the daily table; the motion-only effects are disabled when the operating system asks for reduced motion.
 
 Figures are stored in `google_analytics_snapshots`, one row per property per reporting period, and they replace the earlier flash-only display so a page refresh no longer loses the numbers. The hourly `analytics:sync-google` schedule refreshes only properties marked daily or hourly and skips anything synced within its window; `php artisan analytics:sync-google --connection=<id>` refreshes one property for troubleshooting. A failed request is recorded on the property card and in the integrations log instead of interrupting the other properties. A property whose connection is disabled in Module 21 → **Connector settings** is excluded from the totals, the chart, the product table and scheduled snapshots, and the page states how many connections are disabled.
 
@@ -54,7 +56,7 @@ Every user with `marketing.analytics.view` sees the same organization-level figu
 
 ## Connector insights (read-only)
 
-**Connector Insights** (`/marketing/insights`) is a read-only board for the marketing platform connectors configured in Module 21. Google Analytics keeps its own page above because it stores a 28-day history; every other measurement connector stores a small account snapshot when someone runs **Check access**, and these boards render that snapshot per connector group:
+**Connector Insights** (`/marketing/insights`) is a read-only board for the marketing platform connectors configured in Module 21. Google Analytics keeps its own page above because it stores a 28-day history; every other measurement connector stores its figures when someone runs **Check access** or refreshes from a dashboard, and these boards render the latest reading per connector group:
 
 | Board | URL | Figures shown |
 | --- | --- | --- |
@@ -66,12 +68,46 @@ Every user with `marketing.analytics.view` sees the same organization-level figu
 
 1. Open **Marketing & Digital Analytics → Connector Insights** and choose a group, or stay on **All groups** for the summary.
 2. Read the tiles at the top: connected accounts, accounts reporting figures, distinct metrics tracked and failing checks, plus the newest check time.
-3. In a group view, each platform section lists its accounts with the stored figures, a comparison bar for the headline figure across accounts, and combined totals where more than one account reports the same countable metric.
+3. In a group view, each platform section lists its accounts with the stored figures, a comparison bar for the headline figure across accounts, and combined totals where more than one account reports the same countable metric. The tiles count up once when the board opens, and pointing at a comparison bar highlights it so accounts are easier to compare.
 4. Choose **Refresh … figures** to re-run the documented read-only access check for every enabled connection in that group that you are allowed to manage. The check stores a new snapshot and the page reloads with current numbers; a failing connection is recorded with its provider error and does not hide the accounts that still work.
 
 The board never contacts a provider until someone presses **Refresh**, never writes to a provider, and never renders a credential. Money figures (cost and spend), status codes, currency names, scores and averages are shown per account but never totalled, because a total would mix currencies or add unrelated averages. A metric a provider retires is omitted rather than shown as zero, so an empty slot can also mean the provider no longer returns that figure for this account or plan.
 
-Access needs `marketing.analytics.view` plus the connector group's view permission (`integrations.category.<group>.view`); the refresh action follows that group's manage permission and only refreshes connections the user may manage. A user without any connector group permission reaches the page but sees no group, and the sidebar link is hidden. Lead Capture and CRM Import connectors have no board: the records they capture are reviewed on the CRM lead screens.
+Access needs `marketing.analytics.view` plus the connector group's view permission (`integrations.category.<group>.view`); the refresh action follows that group's manage permission and only refreshes connections the user may manage. A user without any connector group permission reaches the page but sees no group, and the sidebar link is hidden.
+
+## Search performance (read-only)
+
+**Search Performance** (`/marketing/search-performance`) reports the Google Search Console properties verified in Module 21 → Connector settings → Google Search Console. It reads the provider's Search Analytics API for one settled window and shows:
+
+| Area | What it shows |
+| --- | --- |
+| Headline tiles | Clicks, impressions, average CTR and average position for the window, each with the change against the previous window of the same length |
+| Daily clicks | An SVG line chart of the daily series with a rounded value axis, labelled first, middle and last dates, a peak marker, an average line, hover/focus read-outs, arrow-key stepping, and legend buttons that switch the line and average layers |
+| Top search queries | Ten queries ordered by clicks, each with impressions, CTR, average position and a share bar |
+| Top landing pages | Ten pages ordered by clicks with the same columns and a click-share bar |
+| Connected properties | One row per verified property with its figures, reported window and last load time, plus the stored error when the last request failed |
+
+1. Open **Marketing & Digital Analytics → Search Performance**. With more than one property the tabs filter by property; **All properties** sums the properties in scope.
+2. Users with `marketing.analytics.manage` press **Load latest settled 28-day figures** to request a new window for the selected property or for every enabled property. A daily scheduled command (`analytics:sync-search-console`) also refreshes the window in the background.
+3. Read the change on each tile: a rising average position is shown as a decline because a lower number means a better rank.
+
+The window ends three days ago because Search Console reporting lags by about two days, and the previous window of the same length supplies the comparison. Google withholds low-volume searches, so the daily rows can add up to slightly less than the provider totals and the query list is never the complete picture. Average CTR and average position across several properties are weighted by impressions rather than averaged. The screen never publishes a sitemap, requests indexing, inspects URLs or uses the URL Inspection API, so the connector keeps its read-only `webmasters.readonly` scope.
+
+## Connector reporting (read-only)
+
+**Connector Reporting** (`/marketing/connectors`) is the per-account reporting home for every measurement connector:
+
+| Area | What it shows |
+| --- | --- |
+| Headline tiles | Connections in scope, connections with a stored reading, stored readings, and leads captured in the last 30 days |
+| Connector groups | One card per account with its latest figures, the change against the previous reading, and a small trend line |
+| Analytics & reporting connectors | Google Analytics 4 and Google Search Console counts with links to their dedicated screens |
+| Lead capture & CRM import | Mapped accounts plus the leads each connector delivered into the CRM, last 30 days and all time |
+| How the readings are built | The configure → read → store → report rule the whole module follows |
+
+Each connection also has a report page at **Marketing & Digital Analytics → Connector Reporting → (account)**: the latest figures as tiles with the change against the previous reading and a trend line, the stored readings with the source of each reading (access check, insight refresh or report refresh), the stored check messages, and the provider details. Users with the connector group's manage permission can load a new reading from the report page; the button is hidden otherwise.
+
+Every access check, insight refresh and report refresh stores its figures as a reading, so the trend is built from the connector's own history instead of an estimate. A reading identical to the previous one is not stored again, so a flat line means the figure genuinely did not move, and a metric the provider stops returning is omitted rather than shown as zero. Reporting needs `marketing.analytics.view` plus the connector group's view permission; loading a reading follows that group's manage permission; lead counts additionally need `leads.view` and are hidden for users who cannot read CRM leads. Nothing here writes to a provider or renders a credential.
 
 ## Plan and run a campaign
 

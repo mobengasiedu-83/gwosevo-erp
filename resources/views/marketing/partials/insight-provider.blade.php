@@ -1,5 +1,5 @@
 @php($accounts = $provider['accounts'])
-<article class="mt-5 rounded-xl border border-slate-200 p-4" id="provider-{{ $provider['key'] }}">
+<article class="insight-provider mt-5 rounded-xl border border-slate-200 p-4" data-reveal id="provider-{{ $provider['key'] }}">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h3 class="text-lg font-semibold">{{ $provider['name'] }}</h3>
@@ -15,9 +15,10 @@
     @if($provider['totals'] !== [])
     <div class="analytics-kpi-grid mt-4">
         @foreach($provider['totals'] as $total)
+        @php($totalValue = $total['value'] ?? null)
         <article class="analytics-kpi">
             <span>{{ $total['label'] }}</span>
-            <strong>{{ $total['display'] }}</strong>
+            <strong @if($totalValue !== null) data-countup="{{ $totalValue }}" data-countup-decimals="{{ floor($totalValue) === $totalValue ? 0 : 2 }}" @endif>{{ $total['display'] }}</strong>
             <p class="analytics-kpi-compare">{{ $total['accounts'] }} accounts combined</p>
         </article>
         @endforeach
@@ -30,7 +31,7 @@
     <h4 class="mt-5 text-sm font-semibold">{{ $provider['headline']['label'] }} by account</h4>
     <ul class="marketing-bar-list mt-2">
         @foreach($provider['headline']['rows'] as $row)
-        <li>
+        <li style="--bar-index: {{ $loop->index }}">
             <div class="marketing-bar-head"><strong>{{ $row['label'] ?: $row['identifier'] }}</strong><small>{{ $row['display'] }}</small></div>
             <div class="marketing-bar-track"><span class="marketing-bar-fill" style="width: {{ $row['share'] }}%"></span></div>
         </li>
@@ -48,6 +49,9 @@
                     <td>
                         <span class="font-semibold break-all">{{ $account['label'] ?: $account['identifier'] }}</span>
                         <small>{{ $account['label'] ? $account['identifier'] : $provider['identifier'] }}</small>
+                        @if($account['reporting'])
+                        <small><a href="{{ route('marketing.connectors.show', [$provider['key'], $account['id']]) }}">Open report</a></small>
+                        @endif
                     </td>
                     <td>
                         {{ $account['checked_at'] ? $account['checked_at']->format('Y-m-d H:i') : 'Never checked' }}

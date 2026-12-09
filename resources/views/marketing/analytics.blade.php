@@ -54,7 +54,7 @@
 </section>
 @endif
 
-<section class="analytics-kpi-grid">
+<section class="analytics-kpi-grid" data-reveal>
     @foreach(['sessions' => 'Sessions', 'active_users' => 'Active users', 'conversions' => 'Key events'] as $metric => $label)
     @php
         $change = $summary['changes'][$metric];
@@ -63,7 +63,7 @@
     @endphp
     <article class="analytics-kpi">
         <span>{{ $label }}</span>
-        <strong>{{ number_format($summary['totals'][$metric]) }}</strong>
+        <strong data-countup="{{ (int) $summary['totals'][$metric] }}">{{ number_format($summary['totals'][$metric]) }}</strong>
         @if($change === null)
         <p class="analytics-kpi-compare">No comparable previous period · previous 28 days {{ number_format($summary['previous'][$metric]) }}</p>
         @else
@@ -126,19 +126,24 @@
     $dateTicks = array_values(array_unique([0, intdiv($pointCount - 1, 2), $pointCount - 1]));
     $average = (int) round($totalSessions / max(1, $pointCount));
     $averageY = $yFor($average);
+    $peakIndex = (int) array_search($peak, array_column($plot, 'sessions'), true);
     $areaPath = 'M'.$plot[0]['x'].','.($chartHeight - $paddingBottom)
         .' L'.collect($plot)->map(fn ($point) => $point['x'].','.$point['y'])->implode(' L')
         .' L'.$plot[$pointCount - 1]['x'].','.($chartHeight - $paddingBottom).' Z';
 @endphp
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Daily sessions</h2>
             <p>{{ $plot[0]['date'] }} to {{ $plot[$pointCount - 1]['date'] }} · {{ number_format($totalSessions) }} sessions in total · highest day {{ number_format($peak) }} · average {{ number_format($average) }} per day</p>
         </div>
-        <p class="analytics-chart-legend"><span><i aria-hidden="true"></i>Sessions</span><span><i class="is-area" aria-hidden="true"></i>Daily volume</span><span><i class="is-average" aria-hidden="true"></i>Average {{ number_format($average) }}</span></p>
+        <div class="analytics-chart-legend">
+            <button type="button" data-chart-toggle="line" aria-pressed="true" aria-controls="analytics-sessions-chart"><i aria-hidden="true"></i>Sessions</button>
+            <span><i class="is-area" aria-hidden="true"></i>Daily volume</span>
+            <button type="button" data-chart-toggle="average" aria-pressed="true" aria-controls="analytics-sessions-chart"><i class="is-average" aria-hidden="true"></i>Average {{ number_format($average) }}</button>
+        </div>
     </div>
-    <div class="analytics-chart">
+    <div class="analytics-chart" id="analytics-sessions-chart" data-line-chart data-average="{{ $average }}" tabindex="0" role="group" aria-label="Daily sessions chart. Hover a day or use the left and right arrow keys to read its figures.">
     <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" role="img" aria-label="Daily sessions from {{ $plot[0]['date'] }} to {{ $plot[$pointCount - 1]['date'] }}. {{ number_format($totalSessions) }} sessions in total, highest day {{ number_format($peak) }} sessions, average {{ number_format($average) }} sessions per day.">
         <defs>
             <linearGradient id="analytics-sessions-fill" x1="0" y1="0" x2="0" y2="1">
@@ -150,24 +155,35 @@
         <line x1="{{ $paddingLeft }}" x2="{{ $chartWidth - $paddingRight }}" y1="{{ $yFor($gridValue) }}" y2="{{ $yFor($gridValue) }}" stroke="{{ $gridValue === 0 ? '#cbd5e1' : '#e9edf2' }}" stroke-width="1"/>
         <text x="{{ $paddingLeft - 8 }}" y="{{ $yFor($gridValue) + 3 }}" text-anchor="end" font-size="8" fill="#64748b">{{ $shortNumber($gridValue) }}</text>
         @endforeach
-        <path d="{{ $areaPath }}" fill="url(#analytics-sessions-fill)" stroke="none"/>
-        <line x1="{{ $paddingLeft }}" x2="{{ $chartWidth - $paddingRight }}" y1="{{ $averageY }}" y2="{{ $averageY }}" stroke="#a9b0bb" stroke-width="1.2" stroke-dasharray="4 4">
+        <path class="analytics-area" d="{{ $areaPath }}" fill="url(#analytics-sessions-fill)" stroke="none"/>
+        <line class="analytics-average" x1="{{ $paddingLeft }}" x2="{{ $chartWidth - $paddingRight }}" y1="{{ $averageY }}" y2="{{ $averageY }}" stroke="#a9b0bb" stroke-width="1.2" stroke-dasharray="4 4">
             <title>Average {{ number_format($average) }} sessions per day</title>
         </line>
-        <polyline fill="none" stroke="#449e37" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="{{ collect($plot)->map(fn ($point) => $point['x'].','.$point['y'])->implode(' ') }}"/>
-        @foreach($plot as $point)
-        <g>
-            <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="8" fill="transparent">
+        <circle class="analytics-peak-halo" cx="{{ $plot[$peakIndex]['x'] }}" cy="{{ $plot[$peakIndex]['y'] }}" r="9" fill="#449e37"/>
+        <polyline class="analytics-line" pathLength="1" fill="none" stroke="#449e37" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="{{ collect($plot)->map(fn ($point) => $point['x'].','.$point['y'])->implode(' ') }}"/>
+        @foreach($plot as $index => $point)
+        <g data-point data-index="{{ $index }}" data-x="{{ $point['x'] }}" data-y="{{ $point['y'] }}" data-date="{{ $point['date'] }}" data-sessions="{{ $point['sessions'] }}" data-users="{{ $point['active_users'] }}">
+            <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="9" fill="transparent">
                 <title>{{ $point['date'] }}: {{ number_format($point['sessions']) }} sessions, {{ number_format($point['active_users']) }} active users</title>
             </circle>
-            <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="2.4" fill="#ffffff" stroke="#449e37" stroke-width="1.6"/>
-            <text x="{{ $point['x'] }}" y="{{ $point['y'] - 7 }}" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">{{ $shortNumber($point['sessions']) }}</text>
+            <circle class="analytics-point" cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="2.4" fill="#ffffff" stroke="#449e37" stroke-width="1.6"/>
+            <text class="analytics-point-label {{ $index === $peakIndex ? 'is-peak' : '' }}" data-point-label x="{{ $point['x'] }}" y="{{ $point['y'] - ($index === $peakIndex ? 13 : 8) }}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#334155">{{ $shortNumber($point['sessions']) }}</text>
         </g>
         @endforeach
+        <g class="analytics-hover-layer" aria-hidden="true">
+            <line data-chart-crosshair data-plot-top="{{ $paddingTop }}" data-plot-bottom="{{ $chartHeight - $paddingBottom }}" x1="{{ $plot[0]['x'] }}" x2="{{ $plot[0]['x'] }}" y1="{{ $paddingTop }}" y2="{{ $chartHeight - $paddingBottom }}" stroke="#449e37" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+            <circle class="analytics-hover-dot" data-chart-dot cx="{{ $plot[0]['x'] }}" cy="{{ $plot[0]['y'] }}" r="4.6" fill="#449e37" stroke="#ffffff" stroke-width="2"/>
+        </g>
         @foreach($dateTicks as $tickIndex)
         <text x="{{ $plot[$tickIndex]['x'] }}" y="{{ $chartHeight - 8 }}" text-anchor="{{ $tickIndex === 0 ? 'start' : ($tickIndex === $pointCount - 1 ? 'end' : 'middle') }}" font-size="8" fill="#64748b">{{ $plot[$tickIndex]['tick'] }}</text>
         @endforeach
     </svg>
+    <div class="analytics-tooltip" data-chart-tooltip aria-hidden="true">
+        <strong data-tooltip-value></strong>
+        <small data-tooltip-date></small>
+        <small data-tooltip-users></small>
+    </div>
+    <p class="sr-only" data-chart-live aria-live="polite"></p>
     </div>
     <details class="analytics-table">
         <summary>Show the daily numbers</summary>
@@ -193,25 +209,25 @@
     $channelPalette = ['#449e37', '#4285f4', '#e0b326', '#ba1826', '#7a5cc4', '#2f9e8f', '#8a6b3f', '#c9c3cf'];
     $sessionTotal = (int) $summary['totals']['sessions'];
     $channelRows = [];
-    $channelSegments = [];
     $channelCursor = 0.0;
     foreach ($summary['channels'] as $index => $channel) {
         $share = $sessionTotal > 0 ? $channel['sessions'] / $sessionTotal * 100 : 0;
-        $colour = $channelPalette[$index % count($channelPalette)];
-        $channelSegments[] = $colour.' '.round($channelCursor, 2).'% '.round($channelCursor + $share, 2).'%';
-        $channelCursor += $share;
+        // The ring is drawn with stroke segments, so each row keeps its own arc and start offset.
         $channelRows[] = [
             'label' => $channel['channel'],
-            'colour' => $colour,
+            'colour' => $channelPalette[$index % count($channelPalette)],
             'sessions' => (int) $channel['sessions'],
             'share' => round($share, 1),
+            'arc' => round(max($share - 0.7, 0.4), 2),
+            'offset' => round($channelCursor + 0.35, 2),
             'active_users' => (int) $channel['active_users'],
             'conversions' => (int) $channel['conversions'],
         ];
+        $channelCursor += $share;
     }
     $channelLabel = collect($channelRows)->map(fn ($row) => $row['label'].' '.$row['share'].'%')->implode(', ');
 @endphp
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Traffic acquisition by channel</h2>
@@ -223,12 +239,19 @@
     <p class="muted">No channel data is stored yet. {{ $canManage ? 'Use “Load latest 28-day figures” to request the report from Google Analytics.' : 'A user with marketing.analytics.manage can request the read-only report from Google Analytics.' }}</p>
     @else
     <div class="analytics-chart-grid">
-        <div class="marketing-donut" style="background: conic-gradient({{ implode(', ', $channelSegments) }});" role="img" aria-label="Sessions by channel group — {{ $channelLabel }}">
-            <span class="marketing-donut-hole"><strong>{{ number_format($sessionTotal) }}</strong><small>sessions</small></span>
+        <div class="marketing-donut is-interactive" data-donut="channels" role="img" aria-label="Sessions by channel group — {{ $channelLabel }}">
+            <svg class="marketing-donut-svg" viewBox="0 0 168 168" aria-hidden="true" focusable="false">
+                <g>
+                    @foreach($channelRows as $index => $row)
+                    <circle class="marketing-donut-segment" data-segment="{{ $index }}" cx="84" cy="84" r="71" pathLength="100" stroke="{{ $row['colour'] }}" stroke-dasharray="{{ $row['arc'] }} {{ round(100 - $row['arc'], 2) }}" stroke-dashoffset="-{{ $row['offset'] }}"/>
+                    @endforeach
+                </g>
+            </svg>
+            <span class="marketing-donut-hole"><strong data-donut-value>{{ number_format($sessionTotal) }}</strong><small data-donut-label>sessions</small></span>
         </div>
         <ul class="analytics-bar-list">
-            @foreach($channelRows as $row)
-            <li>
+            @foreach($channelRows as $index => $row)
+            <li data-channel-index="{{ $index }}" data-channel-value="{{ number_format($row['sessions']) }}" data-channel-label="{{ $row['label'] }}" style="--bar-index: {{ $index }}">
                 <span>{{ $row['label'] }}</span>
                 <span class="analytics-bar-track"><span style="width: {{ $row['share'] }}%; background: {{ $row['colour'] }}"></span></span>
                 <small>{{ number_format($row['sessions']) }} sessions · {{ $row['share'] }}%</small>
@@ -242,8 +265,8 @@
         <table>
             <thead><tr><th>Channel group</th><th>Sessions</th><th>Share</th><th>Active users</th><th>Key events</th></tr></thead>
             <tbody>
-                @foreach($channelRows as $row)
-                <tr>
+                @foreach($channelRows as $index => $row)
+                <tr data-channel-index="{{ $index }}">
                     <td>{{ $row['label'] }}</td>
                     <td>{{ number_format($row['sessions']) }}</td>
                     <td>{{ $row['share'] }}%</td>
@@ -260,7 +283,7 @@
 @php
     $productScale = max(1, (int) collect($summary['products'])->max('sessions'));
 @endphp
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Performance by product</h2>
@@ -270,7 +293,7 @@
     @if($summary['products'] !== [])
     <ul class="marketing-bar-list">
         @foreach($summary['products'] as $product)
-        <li>
+        <li style="--bar-index: {{ $loop->index }}">
             <div class="marketing-bar-head"><strong>{{ $product['name'] }}</strong><small>{{ number_format($product['sessions']) }} sessions · {{ number_format($product['active_users']) }} active users · {{ number_format($product['conversions']) }} key events</small></div>
             <div class="marketing-bar-track"><span class="marketing-bar-fill" style="width: {{ $product['sessions'] > 0 ? round($product['sessions'] / $productScale * 100, 1) : 0 }}%"></span></div>
         </li>
@@ -299,7 +322,7 @@
     </div>
 </section>
 
-<section class="card">
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Property mapping and sync settings</h2>

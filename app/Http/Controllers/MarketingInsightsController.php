@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Administration\Modules;
 use App\Domain\Integrations\ConnectorAccess;
+use App\Domain\Integrations\ConnectorReporting;
 use App\Domain\Integrations\MarketingPlatformCatalog;
 use App\Domain\Integrations\MarketingPlatformInsights;
 use App\Domain\Integrations\MarketingPlatformReporter;
@@ -59,7 +60,7 @@ class MarketingInsightsController extends Controller
      * The check also refreshes the stored figure snapshot, so the board shows current numbers
      * without the operator opening each connector dialog.
      */
-    public function refresh(Request $request, MarketingPlatformReporter $reporter)
+    public function refresh(Request $request, MarketingPlatformReporter $reporter, ConnectorReporting $reporting)
     {
         $this->guard($request, 'marketing.analytics.view');
         abort_unless(app(Modules::class)->enabled('integrations'), 404);
@@ -126,6 +127,8 @@ class MarketingInsightsController extends Controller
                 'last_error' => null,
                 'last_summary' => $result,
             ])->save();
+            // Every reading is kept so the connector reporting screens can show a trend.
+            $reporting->record($connection, $result, 'dashboard');
             $checked++;
         }
 

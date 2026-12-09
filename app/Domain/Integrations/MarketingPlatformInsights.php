@@ -122,6 +122,10 @@ final class MarketingPlatformInsights
             $totals[] = [
                 'label' => $sum['label'],
                 'display' => MarketingPlatformFigures::format($sum['value'], $sum['unit']),
+                // The dashboard animates the figure up to its stored value, so the raw number and
+                // its unit travel with the formatted text. Both are already public on this screen.
+                'value' => $sum['value'],
+                'unit' => $sum['unit'],
                 'accounts' => $sum['accounts'],
             ];
         }

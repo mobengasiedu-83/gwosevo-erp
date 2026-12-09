@@ -36,16 +36,96 @@ class GoogleSearchConsoleReporter
 
         $endDate = now()->subDays(3)->toDateString();
         $startDate = now()->subDays(9)->toDateString();
+        $rows = $this->query($accessToken, $site, $startDate, $endDate, [], 5);
+        $totals = $rows === [] ? ['clicks' => 0, 'impressions' => 0] : $this->metric($rows[0]);
+
+        return [
+            'site_url' => (string) $site->site_url,
+            'permission_level' => (string) ($entry['permissionLevel'] ?? 'unknown'),
+            'period' => $startDate.' to '.$endDate,
+            'rows' => count($rows),
+            'clicks' => (int) ($totals['clicks'] ?? 0),
+            'impressions' => (int) ($totals['impressions'] ?? 0),
+        ];
+    }
+
+    /**
+     * Read one settled Search performance window for a verified property.
+     *
+     * Search performance lags by roughly two days, so the window ends three days ago. The provider
+     * only returns figures it is willing to disclose (low-volume searches are withheld), which is why
+     * the totals come from their own aggregate query instead of being summed from the daily rows.
+     *
+     * @return array{
+     *     period: array{start: string, end: string, previous_start: string, previous_end: string, days: int},
+     *     permission_level: string,
+     *     totals: array{clicks: int, impressions: int, ctr: float, position: float},
+     *     previous_totals: array{clicks: int, impressions: int, ctr: float, position: float},
+     *     daily: list<array{key: string, clicks: int, impressions: int, ctr: float, position: float}>,
+     *     queries: list<array{key: string, clicks: int, impressions: int, ctr: float, position: float}>,
+     *     pages: list<array{key: string, clicks: int, impressions: int, ctr: float, position: float}>
+     * }
+     */
+    public function report(GoogleAnalyticsAppSettings $appSettings, GoogleSearchConsoleSite $site, int $days = 28): array
+    {
+        $days = max(2, min(180, $days));
+        $accessToken = $this->accessToken($appSettings, $site);
+        $entry = $this->matchingEntry($this->listSites($accessToken), (string) $site->site_url);
+        if ($entry === null) {
+            throw new ProviderRequestException('Google Search Console', 'site access verification', 403);
+        }
+
+        $end = now()->subDays(3)->startOfDay();
+        $start = $end->copy()->subDays($days - 1);
+        $previousEnd = $start->copy()->subDay();
+        $previousStart = $previousEnd->copy()->subDays($days - 1);
+
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+
+        return [
+            'period' => [
+                'start' => $startDate,
+                'end' => $endDate,
+                'previous_start' => $previousStart->toDateString(),
+                'previous_end' => $previousEnd->toDateString(),
+                'days' => $days,
+            ],
+            'permission_level' => (string) ($entry['permissionLevel'] ?? 'unknown'),
+            'totals' => $this->totals($accessToken, $site, $startDate, $endDate),
+            'previous_totals' => $this->totals($accessToken, $site, $previousStart->toDateString(), $previousEnd->toDateString()),
+            'daily' => $this->dimensionRows($accessToken, $site, $startDate, $endDate, 'date', (int) min(400, $days + 5), true),
+            'queries' => $this->dimensionRows($accessToken, $site, $startDate, $endDate, 'query', 10),
+            'pages' => $this->dimensionRows($accessToken, $site, $startDate, $endDate, 'page', 10),
+        ];
+    }
+
+    /**
+     * Query Search performance for one window.
+     *
+     * The request carries only a date window, optional dimensions and a row limit: the property is a
+     * stored, validated identifier, so nothing else from the operator reaches the provider URL.
+     *
+     * @param  list<string>  $dimensions
+     * @return list<array<string, mixed>>
+     */
+    private function query(string $accessToken, GoogleSearchConsoleSite $site, string $startDate, string $endDate, array $dimensions, int $rowLimit): array
+    {
+        $payload = [
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'rowLimit' => max(1, $rowLimit),
+        ];
+        if ($dimensions !== []) {
+            $payload['dimensions'] = $dimensions;
+        }
+
         $response = Http::acceptJson()
             ->withToken($accessToken)
             ->connectTimeout(5)
             ->timeout(20)
             ->withOptions(['allow_redirects' => false])
-            ->post(self::API_BASE.'/sites/'.rawurlencode((string) $site->site_url).'/searchAnalytics/query', [
-                'startDate' => $startDate,
-                'endDate' => $endDate,
-                'rowLimit' => 5,
-            ]);
+            ->post(self::API_BASE.'/sites/'.rawurlencode((string) $site->site_url).'/searchAnalytics/query', $payload);
 
         if (! $response->successful()) {
             throw new ProviderRequestException('Google Search Console', 'search performance read', $response->status());
@@ -56,13 +136,53 @@ class GoogleSearchConsoleReporter
             throw new ProviderRequestException('Google Search Console', 'search performance read');
         }
 
+        return array_values(array_filter($rows, fn ($row) => is_array($row)));
+    }
+
+    /** @return array{clicks: int, impressions: int, ctr: float, position: float} */
+    private function totals(string $accessToken, GoogleSearchConsoleSite $site, string $startDate, string $endDate): array
+    {
+        $rows = $this->query($accessToken, $site, $startDate, $endDate, [], 1);
+
+        return $rows === [] ? ['clicks' => 0, 'impressions' => 0, 'ctr' => 0.0, 'position' => 0.0] : $this->metric($rows[0]);
+    }
+
+    /**
+     * Rows for one dimension, keyed by the dimension value.
+     *
+     * @return list<array{key: string, clicks: int, impressions: int, ctr: float, position: float}>
+     */
+    private function dimensionRows(string $accessToken, GoogleSearchConsoleSite $site, string $startDate, string $endDate, string $dimension, int $rowLimit, bool $chronological = false): array
+    {
+        $rows = [];
+        foreach ($this->query($accessToken, $site, $startDate, $endDate, [$dimension], $rowLimit) as $row) {
+            $keys = is_array($row['keys'] ?? null) ? $row['keys'] : [];
+            $key = trim((string) ($keys[0] ?? ''));
+            if ($key === '') {
+                continue;
+            }
+            $rows[] = ['key' => mb_substr($key, 0, 300)] + $this->metric($row);
+        }
+
+        if ($chronological) {
+            usort($rows, fn (array $a, array $b) => strcmp($a['key'], $b['key']));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{clicks: int, impressions: int, ctr: float, position: float}
+     */
+    private function metric(array $row): array
+    {
         return [
-            'site_url' => (string) $site->site_url,
-            'permission_level' => (string) ($entry['permissionLevel'] ?? 'unknown'),
-            'period' => $startDate.' to '.$endDate,
-            'rows' => count($rows),
-            'clicks' => (int) round((float) ($rows[0]['clicks'] ?? 0)),
-            'impressions' => (int) round((float) ($rows[0]['impressions'] ?? 0)),
+            'clicks' => (int) round((float) ($row['clicks'] ?? 0)),
+            'impressions' => (int) round((float) ($row['impressions'] ?? 0)),
+            // The provider returns CTR as a ratio; the reporting screens show a percentage.
+            'ctr' => round((float) ($row['ctr'] ?? 0) * 100, 2),
+            'position' => round((float) ($row['position'] ?? 0), 1),
         ];
     }
 

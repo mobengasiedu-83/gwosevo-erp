@@ -96,6 +96,12 @@ class DigitalAnalyticsTest extends TestCase
             ->assertSee('01 Dec')
             ->assertSee('2026-12-01: 40 sessions, 30 active users')
             ->assertSee('2026-12-02: 60 sessions, 50 active users')
+            ->assertSee('data-line-chart', false)
+            ->assertSee('data-chart-toggle="line"', false)
+            ->assertSee('data-point data-index="0"', false)
+            ->assertSee('data-donut="channels"', false)
+            ->assertSee('data-channel-index="0"', false)
+            ->assertSee('data-countup="200"', false)
             ->assertDontSee('Load latest 28-day figures');
 
         Http::assertSent(fn ($request) => str_contains($request->url(), ':runReport')
@@ -232,7 +238,9 @@ class DigitalAnalyticsTest extends TestCase
             'Affiliates & referrals',
             'Contact preferences',
             'Website & App Analytics',
+            'Search Performance',
             'Connector Insights',
+            'Connector Reporting',
         ], $marketing);
         $this->assertContains('Connector settings', $integration);
         $this->assertNotContains('Connector settings', $marketing);
@@ -240,7 +248,7 @@ class DigitalAnalyticsTest extends TestCase
         $analyticsOnly = $this->userFor($this->organization, 'Reporting Viewer', ['marketing.analytics.view']);
         $analyticsOnlyGroups = app(WorkspaceNavigation::class)->groups($analyticsOnly);
         $this->assertSame(
-            ['Website & App Analytics'],
+            ['Website & App Analytics', 'Search Performance', 'Connector Reporting'],
             collect($analyticsOnlyGroups['Marketing & Digital Analytics'] ?? [])->pluck('label')->all()
         );
 

@@ -487,3 +487,244 @@
 .workspace-dashboard-settings > summary { cursor: pointer; color: #63705e; font-weight: 650; }
 .workspace-dashboard-settings form { align-items: center; gap: 16px; padding-top: 12px; }
 .workspace-dashboard-settings label { display: inline-flex; align-items: center; gap: 7px; color: #59616b; font-size: .9rem; }
+
+/* --- Interactive analytics and connector insight boards ------------------- */
+/* Every figure is rendered by the server first; app.js only adds the state
+   classes that start these transitions. Nothing here is required to read a
+   value, and the whole block is disabled for prefers-reduced-motion. */
+
+.workspace-content [data-reveal].is-reveal-pending { opacity: 0; transform: translateY(16px); }
+.workspace-content [data-reveal].is-revealed {
+    opacity: 1;
+    transform: none;
+    transition: opacity .5s ease, transform .55s cubic-bezier(.22, .9, .24, 1);
+}
+
+.workspace-content .analytics-kpi {
+    position: relative;
+    overflow: hidden;
+    transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.workspace-content .analytics-kpi::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(90deg, #449e37, #8fce80);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform .34s cubic-bezier(.22, .9, .24, 1);
+}
+.workspace-content .analytics-kpi:hover,
+.workspace-content .analytics-kpi:focus-within {
+    border-color: #cfe3c7;
+    box-shadow: 0 14px 30px #231f2012;
+    transform: translateY(-3px);
+}
+.workspace-content .analytics-kpi:hover::after,
+.workspace-content .analytics-kpi:focus-within::after { transform: scaleX(1); }
+.workspace-content .analytics-kpi > strong { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.workspace-content .analytics-kpi-delta.is-up,
+.workspace-content .analytics-kpi-delta.is-down { animation: kpi-delta-in .45s .3s cubic-bezier(.22, .9, .24, 1) both; }
+@keyframes kpi-delta-in {
+    from { opacity: 0; transform: translateY(4px) scale(.94); }
+    to { opacity: 1; transform: none; }
+}
+
+.workspace-content .analytics-chart { position: relative; }
+.workspace-content .analytics-chart > svg { overflow: visible; }
+.workspace-content .analytics-chart > svg:focus-visible { outline: 2px solid #7cc06f; outline-offset: 6px; border-radius: 8px; }
+.workspace-content .analytics-line,
+.workspace-content .analytics-area,
+.workspace-content .analytics-average,
+.workspace-content .analytics-point { transition: opacity .25s ease; }
+.workspace-content .analytics-area { opacity: 0; animation: chart-area-in .8s .35s ease-out both; transform-box: fill-box; transform-origin: bottom; }
+@keyframes chart-area-in {
+    from { opacity: 0; transform: scaleY(.94); }
+    to { opacity: 1; transform: none; }
+}
+.workspace-content .analytics-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: chart-line-draw 1.15s .1s cubic-bezier(.4, .55, .2, 1) forwards;
+}
+@keyframes chart-line-draw { to { stroke-dashoffset: 0; } }
+.workspace-content .analytics-point-label { opacity: 0; transition: opacity .2s ease; }
+.workspace-content .analytics-point-label.is-peak,
+.workspace-content .analytics-point-label.is-active,
+.workspace-content .analytics-chart:not(.is-interactive) .analytics-point-label { opacity: 1; }
+.workspace-content .analytics-peak-halo { transform-box: fill-box; transform-origin: center; animation: chart-peak-pulse 3.4s ease-in-out infinite; }
+@keyframes chart-peak-pulse {
+    0%, 100% { opacity: .16; transform: scale(1); }
+    50% { opacity: .3; transform: scale(1.4); }
+}
+
+.workspace-content .analytics-hover-layer { opacity: 0; transition: opacity .15s ease; pointer-events: none; }
+.workspace-content .analytics-chart.is-hovering .analytics-hover-layer { opacity: 1; }
+.workspace-content .analytics-hover-dot { filter: drop-shadow(0 2px 5px #449e3759); }
+.workspace-content .analytics-chart.is-line-hidden :is(.analytics-line, .analytics-area, .analytics-point, .analytics-point-label) { opacity: 0; }
+.workspace-content .analytics-chart.is-average-hidden .analytics-average { opacity: 0; }
+.workspace-content .analytics-tooltip {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    gap: 1px;
+    min-width: 118px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(26, 38, 22, .95);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.45;
+    box-shadow: 0 14px 30px rgba(23, 35, 20, .24);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 14px)) scale(.98);
+    transition: opacity .16s ease, transform .16s ease;
+}
+.workspace-content .analytics-tooltip.is-visible { opacity: 1; transform: translate(-50%, calc(-100% - 14px)) scale(1); }
+.workspace-content .analytics-tooltip.is-below { transform: translate(-50%, 14px) scale(.98); }
+.workspace-content .analytics-tooltip.is-below.is-visible { transform: translate(-50%, 14px) scale(1); }
+.workspace-content .analytics-tooltip strong { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.workspace-content .analytics-tooltip small { color: #cfe0c8; font-size: 11px; }
+
+.workspace-content .analytics-chart-legend button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--gwo-border, #e6e4e9);
+    border-radius: 99px;
+    background: #fff;
+    color: #5b5361;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color .16s ease, color .16s ease, background-color .16s ease;
+}
+.workspace-content .analytics-chart-legend button:hover { border-color: #a9cf9f; background: #f6fbf3; color: #3f7d33; }
+.workspace-content .analytics-chart-legend button[aria-pressed="false"] { color: #9a93a2; background: #fbfafc; }
+.workspace-content .analytics-chart-legend button[aria-pressed="false"] i { opacity: .35; }
+
+.workspace-content .marketing-donut.is-interactive { background: transparent; }
+.workspace-content .marketing-donut > * { grid-area: 1 / 1; }
+.workspace-content .marketing-donut-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.workspace-content .marketing-donut-svg g { animation: donut-sweep .75s cubic-bezier(.22, .9, .24, 1) both; transform-origin: 50% 50%; }
+@keyframes donut-sweep {
+    from { opacity: 0; transform: rotate(-10deg) scale(.94); }
+    to { opacity: 1; transform: none; }
+}
+.workspace-content .marketing-donut-segment {
+    fill: none;
+    stroke-width: 22;
+    transition: stroke-width .2s ease, opacity .2s ease;
+}
+.workspace-content .marketing-donut.is-dimmed .marketing-donut-segment { opacity: .32; }
+.workspace-content .marketing-donut-segment.is-active { opacity: 1; stroke-width: 27; }
+.workspace-content .marketing-donut-hole { position: relative; z-index: 1; transition: transform .25s cubic-bezier(.22, .9, .24, 1), box-shadow .25s ease; }
+.workspace-content .marketing-donut-hole.is-active { transform: scale(1.04); box-shadow: inset 0 0 0 1px #cfe3c7, 0 8px 20px #231f200f; }
+.workspace-content .marketing-donut-hole strong,
+.workspace-content .marketing-donut-hole small { font-variant-numeric: tabular-nums; }
+
+.workspace-content .marketing-bar-list { gap: 12px; }
+.workspace-content .marketing-bar-list > li,
+.workspace-content .analytics-bar-list > li {
+    padding: 6px 9px;
+    margin: -6px -9px;
+    border-radius: 10px;
+    transition: background-color .18s ease;
+}
+.workspace-content .marketing-bar-list > li:hover,
+.workspace-content .analytics-bar-list > li:hover,
+.workspace-content .marketing-bar-list > li.is-active,
+.workspace-content .analytics-bar-list > li.is-active { background: #f5f9f2; }
+.workspace-content .marketing-bar-fill,
+.workspace-content .analytics-bar-track > span {
+    animation: bar-grow .9s cubic-bezier(.22, .9, .24, 1) both;
+    animation-delay: calc(var(--bar-index, 0) * 50ms);
+}
+@keyframes bar-grow { from { width: 0; } }
+.workspace-content .marketing-bar-list > li:hover .marketing-bar-fill,
+.workspace-content .analytics-bar-list > li:hover .analytics-bar-track > span,
+.workspace-content .analytics-bar-list > li.is-active .analytics-bar-track > span { filter: saturate(1.12); box-shadow: 0 2px 8px #449e3733; }
+
+.workspace-content .table-wrap tr.is-active { background: #f1f8ec; }
+.workspace-content .table-wrap :is(td, th) { font-variant-numeric: tabular-nums; }
+
+.workspace-content .insight-provider {
+    scroll-margin-top: 92px;
+    border-color: #e8e7eb;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.workspace-content .insight-provider:hover { border-color: #cfe3c7; box-shadow: 0 12px 26px #231f200d; }
+.workspace-content .insight-provider:target { animation: insight-target 1.8s ease-out both; }
+@keyframes insight-target {
+    0% { border-color: #7cc06f; box-shadow: 0 0 0 0 #449e3747; }
+    60% { box-shadow: 0 0 0 6px #449e370f; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (max-width: 600px) {
+    .workspace-content .marketing-bar-list > li,
+    .workspace-content .analytics-bar-list > li { padding: 0; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-content [data-reveal].is-reveal-pending { opacity: 1; transform: none; }
+    .workspace-content :is(.analytics-area, .analytics-line, .analytics-peak-halo, .marketing-bar-fill,
+        .analytics-bar-track > span, .marketing-donut-svg g, .analytics-kpi-delta, .insight-provider) {
+        animation: none !important;
+    }
+    .workspace-content .analytics-line { stroke-dasharray: none; stroke-dashoffset: 0; }
+    .workspace-content .analytics-area { opacity: 1; }
+    .workspace-content .analytics-kpi:hover,
+    .workspace-content .analytics-kpi:focus-within { transform: none; }
+}
+
+/* --- Connector reporting cards and trend lines --------------------------- */
+/* One card per connector account on the reporting dashboard, plus the small
+   history line drawn from the stored readings. The line is decorative: every
+   value is also written in the tables next to it. */
+
+.workspace-content .connector-report-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+    gap: 14px;
+    margin: 14px 0 4px;
+}
+.workspace-content .connector-provider-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--gwo-border, #e6e4e9); }
+.workspace-content .connector-provider-block:first-of-type { margin-top: 4px; padding-top: 0; border-top: 0; }
+.workspace-content .connector-provider-block .section-heading { margin-bottom: 4px; }
+.workspace-content .connector-provider-block h3 { margin: 0; font-size: 15px; }
+.workspace-content .connector-report-card { gap: 8px; }
+.workspace-content .connector-report-link { color: var(--gwo-ink); font-size: 15px; font-weight: 650; line-height: 1.35; text-decoration: none; }
+.workspace-content .connector-report-link:hover,
+.workspace-content .connector-report-link:focus-visible { color: #3f7d33; text-decoration: underline; }
+.workspace-content .connector-report-figures { display: grid; gap: 5px; margin: 0; }
+.workspace-content .connector-report-figures > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.workspace-content .connector-report-figures dt { min-width: 0; overflow: hidden; color: #847890; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-content .connector-report-figures dd { margin: 0; color: var(--gwo-ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.workspace-content .connector-spark { display: block; width: 100%; height: 30px; margin-top: 2px; overflow: visible; }
+.workspace-content .connector-spark-line {
+    fill: none;
+    stroke: #449e37;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+    animation: spark-draw 1.1s .2s cubic-bezier(.4, .55, .2, 1) forwards;
+}
+@keyframes spark-draw { to { stroke-dashoffset: 0; } }
+.workspace-content .connector-report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.workspace-content .connector-report-actions form { margin: 0; }
+
+@media (max-width: 600px) {
+    .workspace-content .connector-report-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-content .connector-spark-line { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+}
+

@@ -74,9 +74,11 @@ class WorkspaceNavigation
             }
             if ($user->can('marketing.analytics.view')) {
                 $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.*', 'icon' => 'chart'];
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Search Performance', 'route' => 'marketing.search-performance.index', 'match' => 'marketing.search-performance.*', 'icon' => 'chart'];
                 if (ConnectorAccess::viewable($user, MarketingPlatformCatalog::CATEGORIES) !== []) {
                     $groups['Marketing & Digital Analytics'][] = ['label' => 'Connector Insights', 'route' => 'marketing.insights.index', 'match' => 'marketing.insights.*', 'icon' => 'activity'];
                 }
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Connector Reporting', 'route' => 'marketing.connectors.index', 'match' => 'marketing.connectors.*', 'icon' => 'file'];
             }
         }
         if (app(Modules::class)->enabled('sales') && $user->can('opportunities.reports.view')) {
