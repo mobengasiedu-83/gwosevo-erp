@@ -28,10 +28,7 @@
 @if($provider['key'] === 'hubspot' && $canViewHubSpot)<button type="button" class="workspace-action" data-connector-open="hubspot-dialog">{{ $canManageHubSpot ? 'Configure HubSpot' : 'View HubSpot' }}</button>@endif
 @if(in_array($provider['key'], ['google_calendar', 'microsoft_calendar'], true) && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="calendar-sync-dialog">Calendar sync setup</button>@endif
 @if($provider['key'] === 'sharepoint' && $canViewPlatformApi)<button type="button" class="workspace-action" data-connector-open="sharepoint-app-dialog">Configure SharePoint</button>@endif
-@if($provider['category'] === 'seo_insights' && $canViewSeoInsights)<button type="button" class="workspace-action" data-connector-open="seo-insights-dialog" aria-haspopup="dialog">{{ $canManageSeoInsights ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
-@if($provider['category'] === 'advertising' && $canViewAdvertising)<button type="button" class="workspace-action" data-connector-open="advertising-dialog" aria-haspopup="dialog">{{ $canManageAdvertising ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
-@if($provider['category'] === 'analytics' && isset($marketingPlatformCatalog[$provider['key']]) && $canViewAnalytics)<button type="button" class="workspace-action" data-connector-open="analytics-platforms-dialog" aria-haspopup="dialog">{{ $canManageAnalytics ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
-@if($provider['category'] === 'social_analytics' && isset($marketingPlatformCatalog[$provider['key']]) && $canViewSocialAnalytics)<button type="button" class="workspace-action" data-connector-open="social-analytics-dialog" aria-haspopup="dialog">{{ $canManageSocialAnalytics ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
+@if(isset($marketingPlatformCatalog[$provider['key']]) && ($categoryAccess[$provider['category']]['view'] ?? false))<button type="button" class="workspace-action" data-connector-open="platform-{{ \Illuminate\Support\Str::slug($provider['key']) }}-dialog" aria-haspopup="dialog">{{ ($categoryAccess[$provider['category']]['manage'] ?? false) ? 'Configure' : 'View' }} {{ $provider['name'] }}</button>@endif
 </div>
 </div>
 @endif
@@ -274,48 +271,17 @@
 @include('integrations.social-connectors')
 @endif
 
-@if($section === 'connectors' && $canViewSeoInsights)
-@include('integrations.marketing-platforms', [
-    'marketingCategory' => 'seo_insights',
-    'marketingDialogId' => 'seo-insights-dialog',
-    'marketingEyebrow' => 'Search and web performance (read-only)',
-    'marketingTitle' => 'SEO and web performance platforms',
-    'marketingDescription' => 'Bing Webmaster Tools, Semrush, Ahrefs, Moz, PageSpeed Insights and Chrome UX Report cover crawl health, keyword visibility, backlinks and Core Web Vitals. Google Search Console stays under Analytics & Reporting.',
-    'marketingCanManage' => $canManageSeoInsights,
+@if($section === 'connectors')
+@foreach($marketingPlatformCatalog as $marketingProviderKey => $marketingDefinition)
+@if($categoryAccess[$marketingDefinition['category']]['view'] ?? false)
+@include('integrations.marketing-platform-dialog', [
+    'providerKey' => $marketingProviderKey,
+    'definition' => $marketingDefinition,
+    'categoryName' => $connectorCategories[$marketingDefinition['category']] ?? 'Marketing',
+    'canManageProvider' => $categoryAccess[$marketingDefinition['category']]['manage'] ?? false,
 ])
 @endif
-
-@if($section === 'connectors' && $canViewAdvertising)
-@include('integrations.marketing-platforms', [
-    'marketingCategory' => 'advertising',
-    'marketingDialogId' => 'advertising-dialog',
-    'marketingEyebrow' => 'Paid media (read-only)',
-    'marketingTitle' => 'Advertising platforms',
-    'marketingDescription' => 'Advertising connectors read account-level spend and delivery totals for the last seven complete days so campaign performance can be reviewed in one place.',
-    'marketingCanManage' => $canManageAdvertising,
-])
-@endif
-
-@if($section === 'connectors' && $canViewAnalytics)
-@include('integrations.marketing-platforms', [
-    'marketingCategory' => 'analytics',
-    'marketingDialogId' => 'analytics-platforms-dialog',
-    'marketingEyebrow' => 'Behaviour and product analytics (read-only)',
-    'marketingTitle' => 'Analytics and behavioural platforms',
-    'marketingDescription' => 'Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare cover heatmaps, privacy-friendly traffic, product engagement and edge traffic. GA4 and Search Console keep their own cards in this group.',
-    'marketingCanManage' => $canManageAnalytics,
-])
-@endif
-
-@if($section === 'connectors' && $canViewSocialAnalytics)
-@include('integrations.marketing-platforms', [
-    'marketingCategory' => 'social_analytics',
-    'marketingDialogId' => 'social-analytics-dialog',
-    'marketingEyebrow' => 'Social and media measurement (read-only)',
-    'marketingTitle' => 'Social and media analytics platforms',
-    'marketingDescription' => 'Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X, Pinterest, WhatsApp Business Insights, the Telegram Bot API and Bunny.net report reach, engagement, delivery and delivery-network performance. They complement Social Media Management without changing posts, messages or CDN settings.',
-    'marketingCanManage' => $canManageSocialAnalytics,
-])
+@endforeach
 @endif
 
 @if(in_array($section, ['status', 'connectors'], true) && $canViewAnalytics && session('google_analytics_report'))

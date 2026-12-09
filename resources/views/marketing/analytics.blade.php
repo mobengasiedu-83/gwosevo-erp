@@ -1,16 +1,66 @@
 <x-layouts.app>
+@php
+    $statusLabels = [
+        'complete' => 'Every stored block for this period is present.',
+        'partial' => 'Some properties have nothing stored for this period yet, so their figures are missing from the totals below.',
+        'stale' => 'The stored figures are more than twelve hours old. Load them again if you need a current reading.',
+        'empty' => 'Nothing is stored for this menu and period yet.',
+        'missing' => 'Nothing is stored for this menu and period yet.',
+        'unconfigured' => 'No GA4 property is in scope, so there is nothing to report.',
+        'other-period' => 'Another period is stored for this property.',
+    ];
+    $boardStatus = $board['meta']['status'] ?? null;
+    $overview = $board ? collect($board['blocks'])->firstWhere('kind', 'totals') : null;
+    $breakdowns = $board ? collect($board['blocks'])->where('kind', '!=', 'totals')->values() : collect();
+    $deltaClass = fn (?float $change) => $change === null ? '' : ($change > 0 ? 'is-up' : ($change < 0 ? 'is-down' : 'is-flat'));
+    $tabUrl = fn (string $key) => route('marketing.analytics.index', array_filter([
+        'tab' => $key,
+        'connection' => $selected?->id,
+        'platform' => $platform,
+        'channel' => $channel,
+        'from' => $period['from'],
+        'to' => $period['to'],
+    ], fn ($value) => $value !== null && $value !== ''));
+    $platformUrl = fn (string $key) => route('marketing.analytics.index', array_filter([
+        'tab' => $tab,
+        'connection' => $selected?->id,
+        'platform' => $key,
+        'channel' => $channel,
+        'from' => $period['from'],
+        'to' => $period['to'],
+    ], fn ($value) => $value !== null && $value !== ''));
+    $exportUrl = route('marketing.analytics.export', array_filter([
+        'tab' => $tab,
+        'connection' => $selected?->id,
+        'platform' => $platform,
+        'channel' => $channel,
+        'from' => $period['from'],
+        'to' => $period['to'],
+    ], fn ($value) => $value !== null && $value !== ''));
+    $periodLabel = $period['from'].' to '.$period['to'];
+@endphp
 <div class="page-heading">
     <div>
         <p class="eyebrow">Marketing &amp; Digital Analytics / Module 10</p>
         <h1>Website &amp; app analytics</h1>
-        <p class="muted">Read-only Google Analytics 4 figures for this organization. The ERP asks Google for aggregate totals, channel groups and daily counts only. It never sends ERP data to Google Analytics, never requests visitor-level identifiers, and stores nothing that identifies an individual visitor.</p>
+        <p class="muted">Read-only Google Analytics 4 reporting for this organization's mapped properties. The ERP asks Google for aggregate totals and breakdowns of the period you choose, stores what Google answered, and renders those stored figures. It never sends ERP data to Google Analytics, never asks for visitor-level identifiers, and keeps nothing that identifies an individual visitor.</p>
     </div>
-    @if($canManage && $connections->where('is_active', true)->isNotEmpty())
-    <form method="POST" action="{{ route('marketing.analytics.sync') }}">@csrf
-        @if($selected)<input type="hidden" name="connection" value="{{ $selected->id }}">@endif
-        <button class="workspace-action workspace-action--primary">Load latest 28-day figures</button>
-    </form>
-    @endif
+    <div class="page-actions">
+        @if($board)
+        <a class="button secondary" href="{{ $exportUrl }}">Export {{ $board['label'] }} (CSV)</a>
+        @endif
+        @if($board && $canManage && $activeConnections->isNotEmpty())
+        <form method="POST" action="{{ route('marketing.analytics.load') }}">@csrf
+            <input type="hidden" name="tab" value="{{ $tab }}">
+            <input type="hidden" name="from" value="{{ $period['from'] }}">
+            <input type="hidden" name="to" value="{{ $period['to'] }}">
+            @if($selected)<input type="hidden" name="connection" value="{{ $selected->id }}">@endif
+            @if($platform)<input type="hidden" name="platform" value="{{ $platform }}">@endif
+            @if($channel)<input type="hidden" name="channel" value="{{ $channel }}">@endif
+            <button class="workspace-action workspace-action--primary">Load {{ $board['label'] }} for {{ $periodLabel }}</button>
+        </form>
+        @endif
+    </div>
 </div>
 
 @if($connections->isEmpty())
@@ -33,50 +83,106 @@
 <p class="notice">{{ $connections->where('is_active', false)->count() }} GA4 property connection(s) are disabled and excluded from the figures on this page. Their saved settings and stored figures are kept. Enable them in Integration &amp; API Management → Connector settings to include them again.</p>
 @endif
 
-@if($connections->count() > 1)
-<section class="card">
+@if($periodNote)
+<p class="notice">{{ $periodNote }}</p>
+@endif
+
+<nav class="admin-tabs" aria-label="Analytics reports">
+    @foreach($tabs as $key => $label)
+    <a href="{{ $tabUrl($key) }}" @if($key === $tab) aria-current="page" @endif><x-ui.icon name="{{ $key === 'realtime' ? 'clock' : 'chart' }}" /><span>{{ $label }}</span></a>
+    @endforeach
+</nav>
+
+<section class="card" data-reveal>
     <div class="section-heading">
         <div>
-            <h2>Connected properties</h2>
-            <p>Reports cover the last 28 complete days (up to yesterday).</p>
+            <h2>Period and scope</h2>
+            <p>Google Analytics counts a day in the property's own timezone, and the newest day is still incomplete, so the default window is the last 28 complete days ending yesterday. One report may cover at most 366 days. Narrow the screen to one platform, one channel or one property; a stored read keeps its filters, so switching a filter back shows the figures that were stored for it.</p>
         </div>
-        <form method="GET" action="{{ route('marketing.analytics.index') }}">
-            <label class="sr-only" for="analytics-connection">Product / property</label>
-            <select id="analytics-connection" name="connection" onchange="this.form.submit()">
-                <option value="">All connected properties</option>
-                @foreach($connections->where('is_active', true) as $connection)
-                <option value="{{ $connection->id }}" @selected($selected?->id === $connection->id)>{{ $connection->product_name ?: 'GA4 Property '.$connection->property_id }}</option>
+    </div>
+    <form method="GET" action="{{ route('marketing.analytics.index') }}" class="form-grid">
+        <input type="hidden" name="tab" value="{{ $tab }}">
+        <div class="field"><label for="analytics-from">Start date</label><input id="analytics-from" type="date" name="from" value="{{ $period['from'] }}" max="{{ now()->subDay()->toDateString() }}"></div>
+        <div class="field"><label for="analytics-to">End date</label><input id="analytics-to" type="date" name="to" value="{{ $period['to'] }}" max="{{ now()->subDay()->toDateString() }}"></div>
+        <div class="field wide">
+            <label for="analytics-connection">Product / property</label>
+            <select id="analytics-connection" name="connection">
+                <option value="">All enabled properties</option>
+                @foreach($activeConnections as $connection)
+                <option value="{{ $connection->id }}" @selected($selected?->id === $connection->id)>{{ $connection->label() }}</option>
                 @endforeach
             </select>
-            <noscript><button class="button secondary">Apply filter</button></noscript>
-        </form>
+        </div>
+        <div class="field">
+            <label for="analytics-platform">Platform</label>
+            <select id="analytics-platform" name="platform">
+                <option value="">Every platform</option>
+                <option value="website" @selected($platform === 'website')>Website</option>
+                <option value="mobile_app" @selected($platform === 'mobile_app')>Mobile app</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="analytics-channel">Channel</label>
+            <select id="analytics-channel" name="channel">
+                <option value="">Every channel</option>
+                @foreach($channels as $option)
+                <option value="{{ $option }}" @selected($channel === $option)>{{ $option }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="wide"><button class="button secondary">Show this period</button></div>
+    </form>
+    @if($platform !== null || $channel !== '')
+    <p class="notice">Showing {{ $platform !== null ? mb_strtolower($platforms[$platform] ?? $platform) : 'every platform' }} and {{ $channel !== '' ? 'the '.$channel.' channel' : 'every channel' }}. The channel filter limits every figure except the channel breakdown itself, which keeps every channel so the mix can still be compared.</p>
+    @endif
+</section>
+@if($board)
+<section class="card" data-reveal>
+    <div class="section-heading">
+        <div>
+            <h2>{{ $board['label'] }}</h2>
+            <p>{{ $board['coverage']['from'] }} to {{ $board['coverage']['to'] }} · {{ count($board['properties']) }} propert{{ count($board['properties']) === 1 ? 'y' : 'ies' }} in scope · {{ $board['meta']['blocks_loaded'] }} of {{ count($board['blocks']) }} stored block(s) present</p>
+        </div>
+        <p class="analytics-kpi-compare">{{ $board['meta']['captured_at'] ? 'Newest stored reading '.$board['meta']['captured_at']->format('Y-m-d H:i').' · '.$board['meta']['age_minutes'].' minutes old' : 'Nothing stored for this period yet' }}</p>
     </div>
+    @if($boardStatus !== 'complete')
+    <p class="notice {{ in_array($boardStatus, ['stale', 'partial'], true) ? 'error' : '' }}">{{ $statusLabels[$boardStatus] ?? $boardStatus }}
+        @if($canManage && $activeConnections->isNotEmpty() && $boardStatus !== 'unconfigured')
+        Use “Load {{ $board['label'] }} for {{ $periodLabel }}” to request the figures from Google Analytics.
+        @endif
+    </p>
+    @endif
+    <p class="muted">Figures are read from what the ERP stored. A load asks Google once and keeps the answer, so reading this screen never spends provider quota and never overwrites a stored figure. {{ count($board['properties']) > 1 ? 'Counts are added up across the properties in scope; a rate cannot be added, so it is left blank unless one property is in scope. Active users are counted by Google once per property, so someone who used two products is counted twice.' : '' }}</p>
 </section>
 @endif
 
+@if($overview)
 <section class="analytics-kpi-grid" data-reveal>
-    @foreach(['sessions' => 'Sessions', 'active_users' => 'Active users', 'conversions' => 'Key events'] as $metric => $label)
+    @foreach($overview['metrics'] as $metric)
     @php
-        $change = $summary['changes'][$metric];
-        $deltaClass = $change === null ? '' : ($change > 0 ? 'is-up' : ($change < 0 ? 'is-down' : 'is-flat'));
-        $arrow = $change === null ? '' : ($change > 0 ? '↑' : ($change < 0 ? '↓' : '→'));
+        $value = $overview['totals'][$metric['key']] ?? null;
+        $previous = $overview['previous_totals'][$metric['key']] ?? null;
+        $change = $overview['changes'][$metric['key']] ?? null;
     @endphp
     <article class="analytics-kpi">
-        <span>{{ $label }}</span>
-        <strong data-countup="{{ (int) $summary['totals'][$metric] }}">{{ number_format($summary['totals'][$metric]) }}</strong>
+        <span>{{ $metric['label'] }}</span>
+        <strong @if($value !== null && $metric['format'] === 'int') data-countup="{{ (int) $value }}" @endif>{{ $formatMetric($metric['key'], $value) }}</strong>
         @if($change === null)
-        <p class="analytics-kpi-compare">No comparable previous period · previous 28 days {{ number_format($summary['previous'][$metric]) }}</p>
+        <p class="analytics-kpi-compare">No comparable previous period · previous window {{ $formatMetric($metric['key'], $previous) }}</p>
         @else
-        <p class="analytics-kpi-delta {{ $deltaClass }}"><span aria-hidden="true">{{ $arrow }}</span>{{ $change > 0 ? '+' : '' }}{{ $change }}%</p>
-        <p class="analytics-kpi-compare">against {{ number_format($summary['previous'][$metric]) }} in the previous 28 days</p>
+        <p class="analytics-kpi-delta {{ $deltaClass($change) }}"><span aria-hidden="true">{{ $change > 0 ? '↑' : ($change < 0 ? '↓' : '→') }}</span>{{ $change > 0 ? '+' : '' }}{{ number_format($change, 1) }}%</p>
+        <p class="analytics-kpi-compare">against {{ $formatMetric($metric['key'], $previous) }} in the previous period of the same length</p>
         @endif
     </article>
     @endforeach
 </section>
-
-@if(count($summary['trend']) > 1)
+@if($overview['status'] !== 'complete')
+<p class="muted">Overview status: {{ $statusLabels[$overview['status']] ?? $overview['status'] }}</p>
+@endif
+@endif
+@if($overview && count($overview['trend']) > 1)
 @php
-    $trendPoints = array_values($summary['trend']);
+    $trendPoints = array_values($overview['trend']);
     $pointCount = count($trendPoints);
     $peak = max(1, max(array_column($trendPoints, 'sessions')));
     $totalSessions = array_sum(array_column($trendPoints, 'sessions'));
@@ -113,7 +219,7 @@
         $plot[] = [
             'x' => round($paddingLeft + $index * $stepX, 1),
             'y' => $yFor((int) $point['sessions']),
-            'date' => $point['date'],
+            'date' => (string) $point['date'],
             'tick' => \Illuminate\Support\Carbon::parse($point['date'])->format('d M'),
             'sessions' => (int) $point['sessions'],
             'active_users' => (int) ($point['active_users'] ?? 0),
@@ -143,7 +249,7 @@
             <button type="button" data-chart-toggle="average" aria-pressed="true" aria-controls="analytics-sessions-chart"><i class="is-average" aria-hidden="true"></i>Average {{ number_format($average) }}</button>
         </div>
     </div>
-    <div class="analytics-chart" id="analytics-sessions-chart" data-line-chart data-average="{{ $average }}" tabindex="0" role="group" aria-label="Daily sessions chart. Hover a day or use the left and right arrow keys to read its figures.">
+    <div class="analytics-chart" id="analytics-sessions-chart" data-line-chart data-average="{{ $average }}" data-value-label="sessions" data-secondary-label="active users" tabindex="0" role="group" aria-label="Daily sessions chart. Hover a day or use the left and right arrow keys to read its figures.">
     <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" role="img" aria-label="Daily sessions from {{ $plot[0]['date'] }} to {{ $plot[$pointCount - 1]['date'] }}. {{ number_format($totalSessions) }} sessions in total, highest day {{ number_format($peak) }} sessions, average {{ number_format($average) }} sessions per day.">
         <defs>
             <linearGradient id="analytics-sessions-fill" x1="0" y1="0" x2="0" y2="1">
@@ -162,7 +268,7 @@
         <circle class="analytics-peak-halo" cx="{{ $plot[$peakIndex]['x'] }}" cy="{{ $plot[$peakIndex]['y'] }}" r="9" fill="#449e37"/>
         <polyline class="analytics-line" pathLength="1" fill="none" stroke="#449e37" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="{{ collect($plot)->map(fn ($point) => $point['x'].','.$point['y'])->implode(' ') }}"/>
         @foreach($plot as $index => $point)
-        <g data-point data-index="{{ $index }}" data-x="{{ $point['x'] }}" data-y="{{ $point['y'] }}" data-date="{{ $point['date'] }}" data-sessions="{{ $point['sessions'] }}" data-users="{{ $point['active_users'] }}">
+        <g data-point data-index="{{ $index }}" data-x="{{ $point['x'] }}" data-y="{{ $point['y'] }}" data-date="{{ $point['date'] }}" data-value="{{ $point['sessions'] }}" data-secondary="{{ $point['active_users'] }}">
             <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="9" fill="transparent">
                 <title>{{ $point['date'] }}: {{ number_format($point['sessions']) }} sessions, {{ number_format($point['active_users']) }} active users</title>
             </circle>
@@ -205,163 +311,249 @@
 </section>
 @endif
 
-@php
-    $channelPalette = ['#449e37', '#4285f4', '#e0b326', '#ba1826', '#7a5cc4', '#2f9e8f', '#8a6b3f', '#c9c3cf'];
-    $sessionTotal = (int) $summary['totals']['sessions'];
-    $channelRows = [];
-    $channelCursor = 0.0;
-    foreach ($summary['channels'] as $index => $channel) {
-        $share = $sessionTotal > 0 ? $channel['sessions'] / $sessionTotal * 100 : 0;
-        // The ring is drawn with stroke segments, so each row keeps its own arc and start offset.
-        $channelRows[] = [
-            'label' => $channel['channel'],
-            'colour' => $channelPalette[$index % count($channelPalette)],
-            'sessions' => (int) $channel['sessions'],
-            'share' => round($share, 1),
-            'arc' => round(max($share - 0.7, 0.4), 2),
-            'offset' => round($channelCursor + 0.35, 2),
-            'active_users' => (int) $channel['active_users'],
-            'conversions' => (int) $channel['conversions'],
-        ];
-        $channelCursor += $share;
-    }
-    $channelLabel = collect($channelRows)->map(fn ($row) => $row['label'].' '.$row['share'].'%')->implode(', ');
-@endphp
+@if($tab === 'audience')
+<p class="muted">Google withholds demographic detail below its privacy threshold. A row it suppresses is listed as “(other)” and marked as withheld, so the visible rows can add up to less than the total in the footer.</p>
+@endif
+
+@foreach($breakdowns as $block)
+<section class="card" data-reveal data-analytics-block="{{ $block['key'] }}">
+    <div class="section-heading">
+        <div>
+            <h2>{{ $block['title'] }}</h2>
+            <p>{{ $block['dimension_label'] }} · {{ count($block['rows']) }} row(s) · {{ $block['properties'] }} propert{{ $block['properties'] === 1 ? 'y' : 'ies' }} reporting</p>
+        </div>
+        <p class="analytics-kpi-compare">{{ $block['captured_at'] ? 'Stored '.$block['captured_at']->format('Y-m-d H:i') : 'Nothing stored for this period yet' }}</p>
+    </div>
+    @if($block['status'] !== 'complete')
+    <p class="muted">{{ $statusLabels[$block['status']] ?? $block['status'] }}</p>
+    @endif
+    @if($block['rows'] === [] && $block['totals'] === null)
+    <p class="muted">Google returned no rows for this breakdown in the chosen period, so there is nothing to show. {{ $canManage ? 'Load the report again to ask for the period you are looking at.' : 'A user with the Analytics & Reporting manage permission can load the report for this period.' }}</p>
+    @else
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>{{ $block['dimension_label'] }}</th>
+                    @foreach($block['metrics'] as $metric)
+                    <th>{{ $metric['label'] }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($block['rows'] as $row)
+                <tr>
+                    <td>{{ $row['key'] }}@if($row['withheld']) <small class="muted">(withheld by Google)</small>@endif</td>
+                    @foreach($block['metrics'] as $metric)
+                    <td>{{ $formatMetric($metric['key'], $row['values'][$metric['key']] ?? null) }}</td>
+                    @endforeach
+                </tr>
+                @endforeach
+            </tbody>
+            @if($block['totals'] !== null)
+            <tfoot>
+                <tr>
+                    <th>All rows in scope</th>
+                    @foreach($block['metrics'] as $metric)
+                    <th>{{ $formatMetric($metric['key'], $block['totals'][$metric['key']] ?? null) }}</th>
+                    @endforeach
+                </tr>
+            </tfoot>
+            @endif
+        </table>
+    </div>
+    @endif
+    @foreach($block['warnings'] as $warning)
+    <p class="notice">{{ $warning }}</p>
+    @endforeach
+</section>
+@endforeach
+@if($comparison)
 <section class="card" data-reveal>
     <div class="section-heading">
         <div>
-            <h2>Traffic acquisition by channel</h2>
-            <p>GA4 default channel group for the last 28 complete days.</p>
+            <h2>Product comparison</h2>
+            <p>{{ $comparison['coverage']['from'] }} to {{ $comparison['coverage']['to'] }} · one line per property · properties are never added together here, because a combined line would hide which product lost traffic</p>
         </div>
-        <p class="analytics-kpi-compare">{{ $summary['captured_at'] ? 'Stored snapshot from '.$summary['captured_at']->format('Y-m-d H:i') : 'No snapshot stored yet' }}</p>
     </div>
-    @if($summary['channels'] === [])
-    <p class="muted">No channel data is stored yet. {{ $canManage ? 'Use “Load latest 28-day figures” to request the report from Google Analytics.' : 'A user with marketing.analytics.manage can request the read-only report from Google Analytics.' }}</p>
+    @if($comparison['meta']['status'] === 'unconfigured')
+    <p class="notice">No enabled GA4 property is in scope, so there is nothing to compare yet.</p>
     @else
-    <div class="analytics-chart-grid">
-        <div class="marketing-donut is-interactive" data-donut="channels" role="img" aria-label="Sessions by channel group — {{ $channelLabel }}">
-            <svg class="marketing-donut-svg" viewBox="0 0 168 168" aria-hidden="true" focusable="false">
-                <g>
-                    @foreach($channelRows as $index => $row)
-                    <circle class="marketing-donut-segment" data-segment="{{ $index }}" cx="84" cy="84" r="71" pathLength="100" stroke="{{ $row['colour'] }}" stroke-dasharray="{{ $row['arc'] }} {{ round(100 - $row['arc'], 2) }}" stroke-dashoffset="-{{ $row['offset'] }}"/>
-                    @endforeach
-                </g>
-            </svg>
-            <span class="marketing-donut-hole"><strong data-donut-value>{{ number_format($sessionTotal) }}</strong><small data-donut-label>sessions</small></span>
-        </div>
-        <ul class="analytics-bar-list">
-            @foreach($channelRows as $index => $row)
-            <li data-channel-index="{{ $index }}" data-channel-value="{{ number_format($row['sessions']) }}" data-channel-label="{{ $row['label'] }}" style="--bar-index: {{ $index }}">
-                <span>{{ $row['label'] }}</span>
-                <span class="analytics-bar-track"><span style="width: {{ $row['share'] }}%; background: {{ $row['colour'] }}"></span></span>
-                <small>{{ number_format($row['sessions']) }} sessions · {{ $row['share'] }}%</small>
-            </li>
-            @endforeach
-        </ul>
-    </div>
-
-    <h3 class="mt-6">Channel detail</h3>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Channel group</th><th>Sessions</th><th>Share</th><th>Active users</th><th>Key events</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    @foreach($comparison['metrics'] as $metric)
+                    <th>{{ $metric['label'] }}</th>
+                    @endforeach
+                    <th>Period shown</th>
+                    <th>Stored</th>
+                    <th>Google</th>
+                </tr>
+            </thead>
             <tbody>
-                @foreach($channelRows as $index => $row)
-                <tr data-channel-index="{{ $index }}">
-                    <td>{{ $row['label'] }}</td>
-                    <td>{{ number_format($row['sessions']) }}</td>
-                    <td>{{ $row['share'] }}%</td>
-                    <td>{{ number_format($row['active_users']) }}</td>
-                    <td>{{ number_format($row['conversions']) }}</td>
+                @foreach($comparison['rows'] as $row)
+                <tr>
+                    <td><span class="font-semibold">{{ $row['label'] }}</span><small>Property {{ $row['property_id'] }} · {{ $platforms[$row['platform']] ?? 'Not mapped' }}</small></td>
+                    @foreach($comparison['metrics'] as $metric)
+                    @php
+                        $rowValue = $row['totals'][$metric['key']] ?? null;
+                        $rowChange = $row['changes'][$metric['key']] ?? null;
+                    @endphp
+                    <td>
+                        {{ $formatMetric($metric['key'], $rowValue) }}
+                        @if($rowChange !== null)<small class="analytics-kpi-delta {{ $deltaClass($rowChange) }}">{{ $rowChange > 0 ? '+' : '' }}{{ number_format($rowChange, 1) }}%</small>@endif
+                    </td>
+                    @endforeach
+                    <td>{{ $row['coverage'] ? $row['coverage']['from'].' to '.$row['coverage']['to'] : 'Nothing stored' }}<small>{{ $statusLabels[$row['status']] ?? $row['status'] }}</small></td>
+                    <td>{{ $row['captured_at']?->format('Y-m-d H:i') ?: '—' }}</td>
+                    <td>{{ ucfirst(str_replace('_', ' ', $row['validation_status'])) }}@if(filled($row['validation_message']))<small>{{ $row['validation_message'] }}</small>@endif</td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
+    <p class="muted">Active users are counted by Google once per property, so a person who used two products appears in both lines. A line that shows another period has nothing stored for the chosen dates, and its own period is named instead so it is never mistaken for this one.</p>
     @endif
+    @foreach($comparison['warnings'] as $warning)
+    <p class="notice">{{ $warning }}</p>
+    @endforeach
 </section>
-
-@php
-    $productScale = max(1, (int) collect($summary['products'])->max('sessions'));
-@endphp
+@endif
+@if($tab === 'realtime')
 <section class="card" data-reveal>
     <div class="section-heading">
         <div>
-            <h2>Performance by product</h2>
-            <p>Each row is one enabled GA4 property connection; disabled connections are excluded. Sessions are summed across properties, so overlapping users are not de-duplicated.</p>
+            <h2>Realtime activity</h2>
+            <p>Google's “last 30 minutes” view, read live for one property at a time. Nothing here is stored, so a refresh always asks Google again and the figures describe the moment they were read.</p>
         </div>
+        @if($realtimeTarget && $canRealtime && $configured)
+        <form method="POST" action="{{ route('marketing.analytics.realtime') }}">@csrf
+            <input type="hidden" name="connection" value="{{ $realtimeTarget->id }}">
+            <button class="workspace-action">Refresh realtime figures</button>
+        </form>
+        @endif
     </div>
-    @if($summary['products'] !== [])
-    <ul class="marketing-bar-list">
-        @foreach($summary['products'] as $product)
-        <li style="--bar-index: {{ $loop->index }}">
-            <div class="marketing-bar-head"><strong>{{ $product['name'] }}</strong><small>{{ number_format($product['sessions']) }} sessions · {{ number_format($product['active_users']) }} active users · {{ number_format($product['conversions']) }} key events</small></div>
-            <div class="marketing-bar-track"><span class="marketing-bar-fill" style="width: {{ $product['sessions'] > 0 ? round($product['sessions'] / $productScale * 100, 1) : 0 }}%"></span></div>
-        </li>
+    @if(! $configured)
+    <p class="notice">The shared Google OAuth application is not configured, so realtime activity cannot be read yet. A super administrator configures it in Integration &amp; API Management → Connector settings.</p>
+    @elseif($activeConnections->isEmpty())
+    <p class="notice">No enabled GA4 property is in scope, so there is no realtime activity to read.</p>
+    @elseif($realtimeTarget === null)
+    <p class="notice">Realtime activity describes one property at a time, and no single property is selected yet. Open the tab once per property:</p>
+    <ul class="analytics-bar-list">
+        @foreach($activeConnections as $connection)
+        <li><a href="{{ route('marketing.analytics.index', ['tab' => 'realtime', 'connection' => $connection->id]) }}">{{ $connection->label() }}</a><span></span><small>Property {{ $connection->property_id }}</small></li>
         @endforeach
     </ul>
-    <h3 class="mt-6">Product detail</h3>
-    @endif
+    @elseif(! $canRealtime)
+    <p class="notice">Reading live activity needs the Analytics &amp; Reporting realtime permission. Your role can read the stored reports on the other tabs; ask an administrator for the realtime permission if you need it.</p>
+    @else
+    @php
+        $realtimeMeta = $realtime['meta'] ?? null;
+        $realtimeTotals = $realtime['totals'] ?? null;
+        $realtimeRows = $realtime['rows'] ?? [];
+    @endphp
+    <p class="muted">{{ $realtimeTarget->label() }} · property {{ $realtimeTarget->property_id }} · {{ $realtimeMeta['coverage'] ?? 'Last 30 minutes' }} · {{ $realtimeMeta && $realtimeMeta['captured_at'] ? 'read '.$realtimeMeta['captured_at']->format('Y-m-d H:i:s') : 'not read yet' }}{{ $realtimeMeta ? ' · held for up to 30 seconds so a reload does not repeat the request' : '' }}</p>
+    @if($realtimeMeta === null)
+    <p class="notice">Realtime activity has not been read for this property. Use “Refresh realtime figures” to read it now.</p>
+    @elseif($realtimeMeta['status'] === 'failed')
+    @foreach((array) ($realtimeMeta['warnings'] ?? []) as $warning)
+    <p class="notice error">{{ $warning }}</p>
+    @endforeach
+    @else
+    <section class="analytics-kpi-grid">
+        @foreach(['activeUsers', 'screenPageViews', 'keyEvents'] as $metricKey)
+        <article class="analytics-kpi">
+            <span>{{ \App\Domain\Integrations\GoogleAnalyticsReportingService::METRICS[$metricKey]['label'] }}</span>
+            <strong>{{ $formatMetric($metricKey, $realtimeTotals[$metricKey] ?? null) }}</strong>
+            <p class="analytics-kpi-compare">In the last 30 minutes across every screen</p>
+        </article>
+        @endforeach
+    </section>
+    @if($realtimeRows === [])
+    <p class="muted">Nobody is on the property right now, so Google returned no active screens. That is a real answer, not a missing one.</p>
+    @else
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Product</th><th>Platform</th><th>Sessions</th><th>Active users</th><th>Key events</th><th>Sync</th><th>Latest snapshot</th><th>Google</th></tr></thead>
+            <thead><tr><th>Screen</th><th>Active users</th><th>Views</th><th>Key events</th></tr></thead>
             <tbody>
-                @foreach($summary['products'] as $product)
+                @foreach($realtimeRows as $row)
                 <tr>
-                    <td><span class="font-semibold">{{ $product['name'] }}</span><small>Property {{ $product['property_id'] }}</small></td>
-                    <td>{{ $product['platform'] ?: 'Not mapped' }}</td>
-                    <td>{{ number_format($product['sessions']) }}</td>
-                    <td>{{ number_format($product['active_users']) }}</td>
-                    <td>{{ number_format($product['conversions']) }}</td>
-                    <td>{{ $product['sync_frequency'] }}<small>{{ $product['connected'] ? 'Google account connected' : 'Google account not connected' }}</small></td>
-                    <td>{{ $product['captured_at']?->format('Y-m-d H:i') ?: '—' }}</td>
-                    <td><a rel="noopener" target="_blank" href="https://analytics.google.com/analytics/web/#/p{{ $product['property_id'] }}/reports/intelligenthome">Open</a></td>
+                    <td>{{ $row['key'] }}</td>
+                    @foreach(['activeUsers', 'screenPageViews', 'keyEvents'] as $metricKey)
+                    <td>{{ $formatMetric($metricKey, $row['values'][$metricKey] ?? null) }}</td>
+                    @endforeach
                 </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
+    @endif
+    @foreach((array) ($realtimeMeta['warnings'] ?? []) as $warning)
+    <p class="notice">{{ $warning }}</p>
+    @endforeach
+    @endif
+    @endif
 </section>
-
+@endif
 <section class="card" data-reveal>
     <div class="section-heading">
         <div>
             <h2>Property mapping and sync settings</h2>
-            <p>Map each GA4 property to the product it measures so business users select a product name instead of a property ID. Scheduling only decides when the ERP stores a new read-only snapshot; it never changes anything in Google Analytics.</p>
+            <p>Map each GA4 property to the product it measures so people pick a product name instead of a property ID. These names, owners, and the sync frequency are labels inside this system only: the Google connection stays read-only, and scheduling only decides when a new read-only report is stored.</p>
         </div>
     </div>
     <div class="content-grid">
         @foreach($connections as $connection)
-        <article class="card">
-            <h3>GA4 Property {{ $connection->property_id }}</h3>
-            <p class="muted">{{ $connection->is_active ? 'Enabled' : 'Disabled' }} · {{ filled($connection->refresh_token) ? 'Connected' : 'Google account not connected' }} · Last report: {{ $connection->last_reported_at?->format('Y-m-d H:i') ?: 'not run yet' }} · Last snapshot: {{ $connection->last_synced_at?->format('Y-m-d H:i') ?: 'not stored yet' }}</p>
+        <article class="card" data-reveal>
+            <h3>{{ $connection->display_name ?: ($connection->product_name ?: 'GA4 property '.$connection->property_id) }}</h3>
+            <p class="muted">{{ $connection->is_active ? 'Enabled' : 'Disabled' }} · {{ filled($connection->refresh_token) ? 'Google account connected' : 'Google account not connected' }} · Last loaded: {{ $connection->last_reported_at?->format('Y-m-d H:i') ?: 'not loaded yet' }}@if($connection->last_synced_at) · Last stored report: {{ $connection->last_synced_at->format('Y-m-d H:i') }}@endif</p>
+            <dl class="mapping-facts">
+                <div><dt>Property ID</dt><dd>{{ $connection->property_id }}</dd></div>
+                <div><dt>Timezone</dt><dd>{{ $connection->timezone ?: 'UTC' }}</dd></div>
+                <div><dt>Currency</dt><dd>{{ $connection->currency ?: 'USD' }}</dd></div>
+                <div><dt>Google check</dt><dd>{{ ucfirst(str_replace('_', ' ', $connection->validation_status ?: 'unverified')) }}{{ $connection->validated_at ? ' on '.$connection->validated_at->format('Y-m-d H:i') : '' }}</dd></div>
+                <div><dt>Sync</dt><dd>{{ $frequencies[$connection->sync_frequency] ?? 'On demand only' }}</dd></div>
+            </dl>
             @if(! $connection->is_active)
-            <p class="notice">This connection is disabled, so it is excluded from the dashboard totals and from scheduled snapshots. Enable it in Integration &amp; API Management → Connector settings to resume reporting.</p>
+            <p class="notice">This connection is disabled, so it is excluded from the figures above and from scheduled loads. Enable it in Integration &amp; API Management → Connector settings to include it again; its saved settings and stored reports are kept.</p>
+            @endif
+            @if(filled($connection->validation_message))
+            <p class="notice {{ $connection->validation_status === 'warning' || $connection->validation_status === 'invalid' ? 'error' : '' }}">{{ $connection->validation_message }}</p>
             @endif
             @if(filled($connection->last_error))
             <p class="notice error">Last request error: {{ $connection->last_error }}</p>
             @endif
-            @if($canManage)
+            @if($canMap && filled($connection->refresh_token) && $configured)
+            <form method="POST" action="{{ route('marketing.analytics.validate', $connection->id) }}">@csrf
+                <p class="analytics-kpi-compare">Asking Google to check this property shows which of the approved report fields it can answer, before an empty report has to explain itself.</p>
+                <button class="button secondary">Check this property with Google</button>
+            </form>
+            @endif
+            @if($canMap)
             <form method="POST" action="{{ route('marketing.analytics.mapping', $connection->id) }}" class="form-grid">@csrf @method('PUT')
                 <div class="field wide"><label for="product-name-{{ $connection->id }}">Product name</label><input id="product-name-{{ $connection->id }}" name="product_name" maxlength="120" value="{{ old('product_name', $connection->product_name) }}" placeholder="mCini"></div>
+                <div class="field wide"><label for="display-name-{{ $connection->id }}">Display name on reports</label><input id="display-name-{{ $connection->id }}" name="display_name" maxlength="120" value="{{ old('display_name', $connection->display_name) }}" placeholder="Website"></div>
                 <div class="field"><label for="platform-{{ $connection->id }}">Platform</label><select id="platform-{{ $connection->id }}" name="platform"><option value="">Not mapped</option>@foreach($platforms as $key => $label)<option value="{{ $key }}" @selected($connection->platform === $key)>{{ $label }}</option>@endforeach</select></div>
                 <div class="field"><label for="sync-frequency-{{ $connection->id }}">Sync frequency</label><select id="sync-frequency-{{ $connection->id }}" name="sync_frequency" required>@foreach($frequencies as $key => $label)<option value="{{ $key }}" @selected($connection->sync_frequency === $key)>{{ $label }}</option>@endforeach</select></div>
                 <div class="field"><label for="business-owner-{{ $connection->id }}">Business owner</label><input id="business-owner-{{ $connection->id }}" name="business_owner" maxlength="120" value="{{ old('business_owner', $connection->business_owner) }}" placeholder="Marketing"></div>
                 <div class="field"><label for="technical-owner-{{ $connection->id }}">Technical owner</label><input id="technical-owner-{{ $connection->id }}" name="technical_owner" maxlength="120" value="{{ old('technical_owner', $connection->technical_owner) }}" placeholder="Commercial Technical"></div>
-                <div class="wide"><button class="button">Save mapping</button></div>
+                <div class="wide"><button class="button">Save mapping</button><p class="analytics-kpi-compare">On demand only means the scheduled command leaves this property alone; its figures are read when someone loads this menu.</p></div>
             </form>
             @else
             <dl class="mapping-facts">
                 <div><dt>Product</dt><dd>{{ $connection->product_name ?: 'Not mapped' }}</dd></div>
+                <div><dt>Display name</dt><dd>{{ $connection->display_name ?: 'Not set' }}</dd></div>
                 <div><dt>Platform</dt><dd>{{ $platforms[$connection->platform] ?? 'Not mapped' }}</dd></div>
                 <div><dt>Business owner</dt><dd>{{ $connection->business_owner ?: 'Not assigned' }}</dd></div>
                 <div><dt>Technical owner</dt><dd>{{ $connection->technical_owner ?: 'Not assigned' }}</dd></div>
-                <div><dt>Sync</dt><dd>{{ $frequencies[$connection->sync_frequency] ?? 'On demand only' }}</dd></div>
             </dl>
             @endif
         </article>
         @endforeach
     </div>
-    <p class="muted">Google Analytics processing delays mean the newest days may still change. Conversions and revenue attribution, advertising cost, and return on investment need additional advertising or finance integrations that this module does not include.</p>
+    <p class="muted">Google Analytics keeps processing the newest days, so the most recent stored figures may still change slightly. A property that has no connected Google account is listed here but contributes no figures until it is connected in Integration &amp; API Management → Connector settings.</p>
 </section>
 @endif
 </x-layouts.app>

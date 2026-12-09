@@ -4,10 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleAnalyticsConnection;
-use App\Models\GoogleAnalyticsSnapshot;
+use App\Models\GoogleAnalyticsReportSnapshot;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\WorkspaceNavigation;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
@@ -59,71 +60,90 @@ class DigitalAnalyticsTest extends TestCase
             ->assertSee('Website &amp; App Analytics', false);
     }
 
-    public function test_sync_stores_a_read_only_snapshot_and_the_dashboard_renders_it(): void
+    public function test_loading_the_overview_stores_the_blocks_and_the_dashboard_renders_them(): void
     {
         $this->configureProvider();
-        $connection = GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '554579060',
-            'product_name' => 'mCini',
-            'platform' => 'website',
-            'business_owner' => 'Marketing',
-            'technical_owner' => 'Commercial Technical',
-            'sync_frequency' => 'daily',
-            'refresh_token' => 'ga-refresh-token-test',
-        ]);
+        $connection = $this->connection('554579060', 'mCini');
         $this->fakeReports();
 
+        $to = CarbonImmutable::now()->subDay()->startOfDay();
+        $from = $to->subDay();
+
         $this->actingAsVerified($this->administrator)
-            ->post(route('marketing.analytics.sync'))
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'overview',
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+            ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
-        $snapshot = GoogleAnalyticsSnapshot::query()->where('google_analytics_connection_id', $connection->id)->firstOrFail();
-        $this->assertSame('200', $snapshot->totals['sessions']);
-        $this->assertSame('100', $snapshot->previous_totals['sessions']);
-        $this->assertCount(2, $snapshot->channels);
-        $this->assertCount(2, $snapshot->trend);
-        $this->assertNotNull($connection->fresh()->last_synced_at);
+        $snapshot = GoogleAnalyticsReportSnapshot::query()
+            ->where('google_analytics_connection_id', $connection->id)
+            ->where('report', 'overview')
+            ->where('block', 'totals')
+            ->firstOrFail();
 
-        $this->actingAsVerified($this->analyst)
-            ->get(route('marketing.analytics.index'))
-            ->assertOk()
+        $this->assertSame('complete', $snapshot->status);
+        $this->assertSame(200, $snapshot->totals['sessions']);
+        $this->assertSame(100, $snapshot->previous_totals['sessions']);
+        $this->assertEqualsWithDelta(100.0, $snapshot->totals['engagementRate'], 0.001);
+        // 1,200 seconds of engagement time across 150 active users, against 450 over 75 previously.
+        $this->assertSame(8, $snapshot->totals['averageEngagementTime']);
+        $this->assertSame(6, $snapshot->previous_totals['averageEngagementTime']);
+        $this->assertCount(2, $snapshot->trend);
+        $this->assertNotNull($connection->fresh()->last_reported_at);
+
+        $response = $this->actingAsVerified($this->administrator)
+            ->get(route('marketing.analytics.index', [
+                'tab' => 'overview',
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+            ]));
+        $response->assertOk()
             ->assertSee('mCini')
-            ->assertSee('Organic Search')
-            ->assertSee('+100%', false)
-            ->assertSee('Show the daily numbers')
-            ->assertSee('01 Dec')
-            ->assertSee('2026-12-01: 40 sessions, 30 active users')
-            ->assertSee('2026-12-02: 60 sessions, 50 active users')
-            ->assertSee('data-line-chart', false)
-            ->assertSee('data-chart-toggle="line"', false)
-            ->assertSee('data-point data-index="0"', false)
-            ->assertSee('data-donut="channels"', false)
-            ->assertSee('data-channel-index="0"', false)
+            ->assertSee('+100.0%', false)
             ->assertSee('data-countup="200"', false)
-            ->assertDontSee('Load latest 28-day figures');
+            ->assertSee('data-chart-toggle="line"', false)
+            ->assertSee('Average engagement time')
+            ->assertSee('8s')
+            ->assertSee($from->toDateString())
+            ->assertSee($to->toDateString())
+            ->assertSee('Load Overview for '.$from->toDateString().' to '.$to->toDateString())
+            ->assertSee('Export Overview (CSV)')
+            ->assertDontSee('No GA4 property is connected yet');
 
         Http::assertSent(fn ($request) => str_contains($request->url(), ':runReport')
-            && ($request['metrics'][0]['name'] ?? null) === 'sessions'
-            && ($request['dateRanges'][0]['startDate'] ?? null) === '28daysAgo');
+            && ($request['metrics'][0]['name'] ?? null) === 'activeUsers'
+            && ($request['dateRanges'][0]['startDate'] ?? null) === $from->toDateString()
+            && ($request['dateRanges'][0]['endDate'] ?? null) === $to->toDateString());
     }
 
-    public function test_sync_requires_manage_access_and_a_configured_oauth_application(): void
+    public function test_loading_requires_manage_access_and_a_configured_oauth_application(): void
     {
-        $this->actingAsVerified($this->analyst)->post(route('marketing.analytics.sync'))->assertForbidden();
+        $this->actingAsVerified($this->analyst)->post(route('marketing.analytics.load'), ['tab' => 'overview'])->assertForbidden();
 
-        GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '412160375',
-            'refresh_token' => 'ga-refresh-token-test',
-        ]);
+        $this->connection('412160375', 'TXTConnect');
 
         $this->actingAsVerified($this->administrator)
-            ->post(route('marketing.analytics.sync'))
+            ->post(route('marketing.analytics.load'), ['tab' => 'overview'])
             ->assertSessionHasErrors('analytics');
 
-        $this->assertSame(0, GoogleAnalyticsSnapshot::query()->count());
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->count());
+    }
+
+    public function test_a_report_menu_built_from_stored_figures_cannot_be_loaded(): void
+    {
+        $this->configureProvider();
+        $this->connection('412160375', 'TXTConnect');
+        Http::fake();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), ['tab' => 'comparison'])
+            ->assertSessionHasErrors('analytics');
+
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->count());
+        Http::assertNothingSent();
     }
 
     public function test_property_mapping_is_validated_and_scoped_to_the_active_organization(): void
@@ -145,6 +165,7 @@ class DigitalAnalyticsTest extends TestCase
         $this->actingAsVerified($this->administrator)
             ->put(route('marketing.analytics.mapping', $connection->id), [
                 'product_name' => 'TXTConnect',
+                'display_name' => 'TXTConnect website',
                 'platform' => 'mobile_app',
                 'business_owner' => 'Marketing',
                 'technical_owner' => 'Commercial Technical',
@@ -153,6 +174,7 @@ class DigitalAnalyticsTest extends TestCase
 
         $connection->refresh();
         $this->assertSame('TXTConnect', $connection->product_name);
+        $this->assertSame('TXTConnect website', $connection->display_name);
         $this->assertSame('mobile_app', $connection->platform);
         $this->assertSame('hourly', $connection->sync_frequency);
 
@@ -165,35 +187,22 @@ class DigitalAnalyticsTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_scheduled_sync_only_requests_connections_that_are_due(): void
+    public function test_scheduled_load_only_requests_connections_that_are_due(): void
     {
         $this->configureProvider();
-        $due = GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '111111111',
-            'sync_frequency' => 'daily',
-            'refresh_token' => 'ga-refresh-token-test',
-        ]);
-        $notDue = GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '222222222',
-            'sync_frequency' => 'daily',
-            'refresh_token' => 'ga-refresh-token-test',
-            'last_synced_at' => now(),
-        ]);
-        $manual = GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '333333333',
-            'sync_frequency' => 'manual',
-            'refresh_token' => 'ga-refresh-token-test',
-        ]);
+        $due = $this->connection('111111111');
+        $notDue = $this->connection('222222222', null, ['last_reported_at' => now()]);
+        $manual = $this->connection('333333333', null, ['sync_frequency' => 'manual']);
+        $disabled = $this->connection('444444444', null, ['is_active' => false]);
         $this->fakeReports();
 
         $this->artisan('analytics:sync-google')->assertExitCode(0);
 
-        $this->assertSame(1, GoogleAnalyticsSnapshot::query()->where('google_analytics_connection_id', $due->id)->count());
-        $this->assertSame(0, GoogleAnalyticsSnapshot::query()->where('google_analytics_connection_id', $notDue->id)->count());
-        $this->assertSame(0, GoogleAnalyticsSnapshot::query()->where('google_analytics_connection_id', $manual->id)->count());
+        $this->assertTrue(GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $due->id)->exists());
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $notDue->id)->count());
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $manual->id)->count());
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $disabled->id)->count());
+        $this->assertNotNull($due->fresh()->last_reported_at);
     }
 
     public function test_dashboard_never_shows_another_organizations_property(): void
@@ -256,23 +265,12 @@ class DigitalAnalyticsTest extends TestCase
         $this->assertSame(1, substr_count($response->getContent(), 'data-navigation-label="Connector settings"'));
     }
 
-    public function test_disabled_property_connections_are_excluded_from_figures_and_cannot_be_synced(): void
+    public function test_disabled_property_connections_are_excluded_from_figures_and_cannot_be_loaded(): void
     {
         Http::fake();
         $this->configureProvider();
-        GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '111222333',
-            'product_name' => 'Active Product',
-            'refresh_token' => 'ga-refresh-token-test',
-        ]);
-        $disabled = GoogleAnalyticsConnection::create([
-            'organization_id' => $this->organization->id,
-            'property_id' => '222333444',
-            'product_name' => 'Paused Product',
-            'refresh_token' => 'ga-refresh-token-test',
-            'is_active' => false,
-        ]);
+        $this->connection('111222333', 'Active Product');
+        $disabled = $this->connection('222333444', 'Paused Product', ['is_active' => false]);
 
         $this->actingAsVerified($this->analyst)
             ->get(route('marketing.analytics.index'))
@@ -282,12 +280,231 @@ class DigitalAnalyticsTest extends TestCase
 
         $this->actingAsVerified($this->administrator)
             ->from(route('marketing.analytics.index'))
-            ->post(route('marketing.analytics.sync'), ['connection' => $disabled->id])
+            ->post(route('marketing.analytics.load'), ['connection' => $disabled->id])
             ->assertRedirect(route('marketing.analytics.index'))
             ->assertSessionHasErrors('analytics');
 
-        $this->assertSame(0, GoogleAnalyticsSnapshot::query()->count());
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->count());
         Http::assertNothingSent();
+    }
+
+    public function test_realtime_activity_is_read_live_and_never_stored(): void
+    {
+        $this->configureProvider();
+        $connection = $this->connection('664422110', 'mCini');
+        $this->fakeReports();
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['tab' => 'realtime', 'connection' => $connection->id]))
+            ->assertOk()
+            ->assertSee('Realtime activity')
+            ->assertSee('Reading live activity needs the Analytics &amp; Reporting realtime permission', false);
+
+        $this->actingAsVerified($this->administrator)
+            ->get(route('marketing.analytics.index', ['tab' => 'realtime', 'connection' => $connection->id]))
+            ->assertOk()
+            ->assertSee('Realtime activity')
+            ->assertSee('Checkout')
+            ->assertSee('Refresh realtime figures');
+
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->count());
+        Http::assertSent(fn ($request) => str_contains($request->url(), ':runRealtimeReport')
+            && ($request['dimensions'][0]['name'] ?? null) === 'unifiedScreenName');
+    }
+
+    public function test_audience_menu_requests_each_demographic_breakdown_as_its_own_report(): void
+    {
+        $this->configureProvider();
+        $connection = $this->connection('554579060', 'mCini');
+        $this->fakeReports();
+
+        [$from, $to] = $this->recentPeriod();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'audience',
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $blocks = GoogleAnalyticsReportSnapshot::query()
+            ->where('google_analytics_connection_id', $connection->id)
+            ->where('report', 'audience')
+            ->orderBy('block')
+            ->pluck('block')
+            ->all();
+
+        $this->assertSame(['audience-country', 'audience-device', 'audience-platform', 'audience-system'], $blocks);
+
+        foreach (['country', 'deviceCategory', 'operatingSystem', 'platform'] as $dimension) {
+            Http::assertSent(fn ($request) => ($request['dimensions'][0]['name'] ?? null) === $dimension);
+        }
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['tab' => 'audience', 'from' => $from, 'to' => $to]))
+            ->assertOk()
+            ->assertSee('Audience')
+            ->assertSee('Users by country')
+            ->assertSee('Users by device category')
+            ->assertSee('Users by operating system')
+            ->assertSee('Users by platform')
+            ->assertSee('privacy threshold')
+            ->assertSee('Export Audience (CSV)');
+    }
+
+    public function test_platform_filter_narrows_the_properties_that_are_loaded(): void
+    {
+        $this->configureProvider();
+        $website = $this->connection('554579060', 'mCini');
+        $app = $this->connection('412160375', 'TXTConnect', ['platform' => 'mobile_app']);
+        $this->fakeReports();
+
+        [$from, $to] = $this->recentPeriod();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'overview',
+                'platform' => 'mobile_app',
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $website->id)->count());
+        $this->assertGreaterThan(0, GoogleAnalyticsReportSnapshot::query()->where('google_analytics_connection_id', $app->id)->count());
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['tab' => 'overview', 'platform' => 'mobile_app', 'from' => $from, 'to' => $to]))
+            ->assertOk()
+            ->assertSee('1 property in scope')
+            ->assertSee('Showing mobile app');
+    }
+
+    public function test_a_channel_filter_is_sent_to_google_and_stored_under_its_own_key(): void
+    {
+        $this->configureProvider();
+        $connection = $this->connection('554579060', 'mCini');
+        $this->fakeReports();
+
+        [$from, $to] = $this->recentPeriod();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'overview',
+                'channel' => 'Organic Search',
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $snapshot = GoogleAnalyticsReportSnapshot::query()
+            ->where('google_analytics_connection_id', $connection->id)
+            ->where('filter_key', 'Organic Search')
+            ->where('report', 'overview')
+            ->firstOrFail();
+
+        $this->assertSame(200, $snapshot->totals['sessions']);
+        $this->assertSame(0, GoogleAnalyticsReportSnapshot::query()->where('filter_key', '')->count());
+        Http::assertSent(fn ($request) => ($request['dimensionFilters'][0]['stringFilter']['value'] ?? null) === 'Organic Search');
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['tab' => 'overview', 'channel' => 'Organic Search', 'from' => $from, 'to' => $to]))
+            ->assertOk()
+            ->assertSee('Showing every platform and the Organic Search channel');
+    }
+
+    public function test_requesting_a_product_from_another_organization_is_forbidden(): void
+    {
+        $other = Organization::create(['name' => 'Other', 'code' => 'OTH']);
+        $foreign = GoogleAnalyticsConnection::create([
+            'organization_id' => $other->id,
+            'property_id' => '999999999',
+            'platform' => 'website',
+            'sync_frequency' => 'manual',
+            'refresh_token' => 'other-refresh-token',
+        ]);
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['connection' => $foreign->id]))
+            ->assertForbidden();
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', ['product_id' => $foreign->id]))
+            ->assertForbidden();
+    }
+
+    public function test_the_documented_report_and_product_id_aliases_open_the_same_menu(): void
+    {
+        $this->configureProvider();
+        $connection = $this->connection('554579060', 'mCini');
+        $this->fakeReports();
+
+        [$from, $to] = $this->recentPeriod();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'acquisition',
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertSessionHas('success');
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.index', [
+                'report' => 'channels',
+                'product_id' => $connection->id,
+                'from' => $from,
+                'to' => $to,
+            ]))
+            ->assertOk()
+            ->assertSee('Sessions by default channel group')
+            ->assertSee('Sessions by source / medium');
+    }
+
+    public function test_a_stored_menu_can_be_exported_as_csv_and_exporting_requires_the_view_permission(): void
+    {
+        $this->configureProvider();
+        $this->connection('554579060', 'mCini');
+        $this->fakeReports();
+
+        [$from, $to] = $this->recentPeriod();
+
+        $this->actingAsVerified($this->administrator)
+            ->post(route('marketing.analytics.load'), [
+                'tab' => 'overview',
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertSessionHas('success');
+
+        $withoutAnalytics = $this->userFor($this->organization, 'Campaign Planner', ['marketing.view']);
+        $this->actingAsVerified($withoutAnalytics)
+            ->get(route('marketing.analytics.export', ['tab' => 'overview']))
+            ->assertForbidden();
+
+        $response = $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.export', ['tab' => 'overview', 'from' => $from, 'to' => $to]))
+            ->assertOk();
+
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('Report,Overview', $csv);
+        $this->assertStringContainsString('All rows in scope', $csv);
+        $this->assertStringContainsString('Engagement rate', $csv);
+
+        $this->actingAsVerified($this->analyst)
+            ->get(route('marketing.analytics.export', ['tab' => 'realtime']))
+            ->assertStatus(422);
+    }
+
+    private function recentPeriod(): array
+    {
+        $to = CarbonImmutable::now()->subDay()->startOfDay();
+
+        return [$to->subDay()->toDateString(), $to->toDateString()];
     }
 
     private function configureProvider(): void
@@ -299,29 +516,73 @@ class DigitalAnalyticsTest extends TestCase
         ]);
     }
 
+    /** @param  array<string, mixed>  $attributes */
+    private function connection(string $propertyId, ?string $product = null, array $attributes = []): GoogleAnalyticsConnection
+    {
+        return GoogleAnalyticsConnection::create(array_merge([
+            'organization_id' => $this->organization->id,
+            'property_id' => $propertyId,
+            'product_name' => $product,
+            'platform' => 'website',
+            'business_owner' => 'Marketing',
+            'technical_owner' => 'Commercial Technical',
+            'sync_frequency' => 'daily',
+            'refresh_token' => 'ga-refresh-token-test',
+        ], $attributes));
+    }
+
+    /**
+     * Answer the GA4 Data API the way the reports ask for it.
+     *
+     * The two exact-period totals requests are indistinguishable except for their date range, so the
+     * first answer is the current window and the second the previous window of the same length.
+     */
     private function fakeReports(): void
     {
-        Http::fake(function ($request) {
+        $firstTotals = true;
+
+        Http::fake(function ($request) use (&$firstTotals) {
             if (str_contains($request->url(), 'oauth2.googleapis.com')) {
                 return Http::response(['access_token' => 'ga-access-token-test']);
             }
 
             $payload = $request->data();
-            if (($payload['dimensions'][0]['name'] ?? null) === 'date') {
+            $dimension = $payload['dimensions'][0]['name'] ?? null;
+
+            if (str_contains($request->url(), ':runRealtimeReport')) {
+                return Http::response([
+                    'totals' => [['metricValues' => [['value' => '7'], ['value' => '19'], ['value' => '2']]]],
+                    'rows' => [
+                        ['dimensionValues' => [['value' => 'Checkout']], 'metricValues' => [['value' => '7'], ['value' => '19'], ['value' => '2']]],
+                    ],
+                ]);
+            }
+
+            if ($dimension === 'date') {
+                $start = CarbonImmutable::parse((string) ($payload['dateRanges'][0]['startDate'] ?? now()->toDateString()));
+
                 return Http::response(['rows' => [
-                    ['dimensionValues' => [['value' => '20261201']], 'metricValues' => [['value' => '40'], ['value' => '30']]],
-                    ['dimensionValues' => [['value' => '20261202']], 'metricValues' => [['value' => '60'], ['value' => '50']]],
+                    ['dimensionValues' => [['value' => $start->format('Ymd')]], 'metricValues' => [['value' => '30'], ['value' => '40']]],
+                    ['dimensionValues' => [['value' => $start->addDay()->format('Ymd')]], 'metricValues' => [['value' => '50'], ['value' => '60']]],
                 ]]);
             }
-            if (($payload['dateRanges'][0]['startDate'] ?? null) === '56daysAgo') {
-                return Http::response(['totals' => [['metricValues' => [['value' => '100'], ['value' => '90'], ['value' => '4']]]]]);
+
+            if ($dimension === null && count((array) ($payload['metrics'] ?? [])) === 8) {
+                $values = $firstTotals
+                    ? ['150', '100', '200', '300', '120', '10', '1', '1200']
+                    : ['75', '50', '100', '150', '60', '5', '0.5', '450'];
+                $firstTotals = false;
+
+                return Http::response([
+                    'totals' => [['metricValues' => array_map(fn (string $value) => ['value' => $value], $values)]],
+                ]);
             }
 
             return Http::response([
-                'totals' => [['metricValues' => [['value' => '200'], ['value' => '150'], ['value' => '10']]]],
+                'totals' => [['metricValues' => [['value' => '120'], ['value' => '90'], ['value' => '8'], ['value' => '5']]]],
                 'rows' => [
-                    ['dimensionValues' => [['value' => 'Organic Search']], 'metricValues' => [['value' => '120'], ['value' => '90'], ['value' => '8']]],
-                    ['dimensionValues' => [['value' => 'Direct']], 'metricValues' => [['value' => '80'], ['value' => '60'], ['value' => '2']]],
+                    ['dimensionValues' => [['value' => 'Organic Search']], 'metricValues' => [['value' => '120'], ['value' => '90'], ['value' => '8'], ['value' => '5']]],
+                    ['dimensionValues' => [['value' => 'Direct']], 'metricValues' => [['value' => '80'], ['value' => '60'], ['value' => '2'], ['value' => '1']]],
                 ],
             ]);
         });

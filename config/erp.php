@@ -27,4 +27,20 @@ return [
         'integrations' => ['name' => '21 · Integration & API Management', 'available' => true],
         'security' => ['name' => '22 · Security, Audit, Backup & Monitoring', 'available' => true],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Feature flags
+    |--------------------------------------------------------------------------
+    |
+    | Rollout flags for phased work. A flag defaults to on so an existing
+    | installation keeps the behaviour it had before the flag existed; set the
+    | environment value to false to hide a phase without reverting a deploy.
+    |
+    */
+    'features' => [
+        // Phase 1 of the GA4 core work: property mapping, product/date filters,
+        // exact-period reporting, realtime and product comparison.
+        'marketing_analytics_core' => (bool) env('MARKETING_ANALYTICS_CORE', true),
+    ],
 ];

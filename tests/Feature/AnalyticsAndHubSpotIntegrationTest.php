@@ -473,6 +473,21 @@ class AnalyticsAndHubSpotIntegrationTest extends TestCase
         );
     }
 
+    public function test_a_google_analytics_property_cannot_be_mapped_by_two_organizations(): void
+    {
+        $other = Organization::create(['name' => 'Other Enterprise', 'code' => 'OTH']);
+        GoogleAnalyticsConnection::create([
+            'organization_id' => $other->id,
+            'property_id' => '987654321',
+        ]);
+
+        $this->actingAsVerified($this->integrationManager)
+            ->put(route('integrations.google-analytics.connection.update'), ['property_id' => '987654321'])
+            ->assertSessionHasErrors('google_analytics');
+
+        $this->assertSame(0, GoogleAnalyticsConnection::query()->where('organization_id', $this->organization->id)->count());
+    }
+
     public function test_google_analytics_connection_can_be_disabled_and_reenabled_without_deleting_it(): void
     {
         Http::fake();

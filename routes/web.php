@@ -372,8 +372,11 @@ Route::middleware('auth')->group(function () {
     });
     Route::prefix('marketing/analytics')->name('marketing.analytics.')->group(function () {
         Route::get('/', [DigitalAnalyticsController::class, 'index'])->name('index');
-        Route::post('/sync', [DigitalAnalyticsController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
+        Route::get('/export', [DigitalAnalyticsController::class, 'export'])->middleware('throttle:12,1')->name('export');
+        Route::post('/load', [DigitalAnalyticsController::class, 'load'])->middleware('throttle:6,1')->name('load');
+        Route::post('/realtime', [DigitalAnalyticsController::class, 'realtime'])->middleware('throttle:12,1')->name('realtime');
         Route::put('/properties/{connection}', [DigitalAnalyticsController::class, 'updateMapping'])->whereNumber('connection')->name('mapping');
+        Route::post('/properties/{connection}/validate', [DigitalAnalyticsController::class, 'validateProperty'])->whereNumber('connection')->middleware('throttle:6,1')->name('validate');
     });
     Route::prefix('marketing/insights')->name('marketing.insights.')->group(function () {
         Route::get('/', [MarketingInsightsController::class, 'index'])->name('index');

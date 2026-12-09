@@ -12,6 +12,12 @@ class GoogleAnalyticsConnection extends Model
         'is_active',
         'property_id',
         'product_name',
+        'display_name',
+        'timezone',
+        'currency',
+        'validation_status',
+        'validated_at',
+        'validation_message',
         'platform',
         'business_owner',
         'technical_owner',
@@ -31,6 +37,7 @@ class GoogleAnalyticsConnection extends Model
             'is_active' => 'boolean',
             'refresh_token' => 'encrypted',
             'connected_at' => 'datetime',
+            'validated_at' => 'datetime',
             'last_reported_at' => 'datetime',
             'last_synced_at' => 'datetime',
         ];
@@ -39,5 +46,22 @@ class GoogleAnalyticsConnection extends Model
     public function snapshots(): HasMany
     {
         return $this->hasMany(GoogleAnalyticsSnapshot::class);
+    }
+
+    public function reportSnapshots(): HasMany
+    {
+        return $this->hasMany(GoogleAnalyticsReportSnapshot::class);
+    }
+
+    /** The label the reporting screens show for this property. */
+    public function label(): string
+    {
+        foreach (['display_name', 'product_name'] as $attribute) {
+            if (filled($this->{$attribute})) {
+                return (string) $this->{$attribute};
+            }
+        }
+
+        return 'GA4 Property '.$this->property_id;
     }
 }

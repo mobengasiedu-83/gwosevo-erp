@@ -2,7 +2,7 @@
 
 **Edition:** 7 December 2026 · **Local status:** Installed
 
-Open the standalone **Integration & API Management** sidebar group. Each submenu item opens its own page: **Status overview**, **Connector settings**, **Integration registry**, **API tokens**, or **Health history**. Registry, token and health links appear only when permitted. Connector cards are grouped into **Lead Capture**, **CRM Import**, **Analytics & Reporting**, **SEO & Web Performance**, **Advertising**, **Social & Media Analytics**, and **Platform & API**; open **Connector settings** to configure them. Each category has separate view and manage permissions that can be assigned to roles in **Administration → Roles and Permissions**.
+Open the standalone **Integration & API Management** sidebar group. Each submenu item opens its own page: **Status overview**, **Connector settings**, **Integration registry**, **API tokens**, or **Health history**. Registry, token and health links appear only when permitted. Connector cards are grouped into **Lead Capture**, **CRM Import**, **Analytics & Reporting**, **SEO & Web Performance**, **Advertising**, **Social & Media Analytics**, and **Platform & API**; open **Connector settings** to configure them. The group heading is only the page section: every connector card opens a standalone configuration dialog for that single platform, so credentials, connections, **Add … connection**, **Check access**, disable, enable and remove apply to one platform at a time. Each category has separate view and manage permissions that can be assigned to roles in **Administration → Roles and Permissions**.
 
 This group is the single home for connector and API integration settings. Other module menus, including Marketing & Digital Analytics, do not repeat connector or API configuration links; they show their own data pages and point here, or to the specific card page, when configuration is missing.
 
@@ -49,10 +49,10 @@ Keep credentials in the existing provider configuration:
 | Google Analytics 4 | Analytics & Reporting; super-administrator-managed OAuth application and multiple organization-scoped property/refresh-token connections |
 | Google Search Console | Analytics & Reporting; reuses the super-administrator-managed Google OAuth application with multiple organization-scoped property/refresh-token connections |
 | HubSpot CRM | CRM Import; super-administrator-managed OAuth application and multiple organization-scoped contact-read account connections |
-| SEO & Web Performance platforms | SEO & Web Performance; organization-scoped Bing Webmaster Tools, Semrush, Ahrefs, Moz Pro, Google PageSpeed Insights and Chrome UX Report connections with encrypted per-connection API keys |
-| Advertising platforms | Advertising; organization-scoped Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, Microsoft Advertising, X Ads and Snapchat Ads connections with encrypted per-connection credentials |
-| Analytics and behavioural platforms | Analytics & Reporting; organization-scoped Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare connections with encrypted per-connection credentials |
-| Social and media analytics platforms | Social & Media Analytics; organization-scoped Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X, Pinterest, WhatsApp Business Insights, Telegram Bot API and Bunny.net connections with encrypted per-connection credentials |
+| SEO & Web Performance platforms | SEO & Web Performance; one standalone dialog per platform, each holding organization-scoped Bing Webmaster Tools, Semrush, Ahrefs, Moz Pro, Google PageSpeed Insights and Chrome UX Report connections with encrypted per-connection API keys |
+| Advertising platforms | Advertising; one standalone dialog per platform, each holding organization-scoped Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, Microsoft Advertising, X Ads and Snapchat Ads connections with encrypted per-connection credentials |
+| Analytics and behavioural platforms | Analytics & Reporting; one standalone dialog per platform, each holding organization-scoped Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare connections with encrypted per-connection credentials |
+| Social and media analytics platforms | Social & Media Analytics; one standalone dialog per platform, each holding organization-scoped Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X, Pinterest, WhatsApp Business Insights, Telegram Bot API and Bunny.net connections with encrypted per-connection credentials |
 | USSD Manager | Separately operated service and its approved interface |
 
 For secret rotation, issue a replacement credential with the provider, update it at that source, clear Laravel's configuration cache with `php artisan optimize:clear`, and verify the service. Revoke the previous provider credential after the replacement works. For API tokens created here, create a replacement token, update the client, then revoke the old token.
@@ -63,7 +63,7 @@ Only a super administrator can save the shared Google OAuth client ID and secret
 
 Choose **Load 28-day report** for a read-only channel report covering the last 28 complete days. It shows sessions, active users and conversions. The ERP stores the encrypted refresh token, not Google account credentials. **Disable connection** pauses reports and scheduled snapshots while keeping the property mapping and stored figures; **Remove connection** deletes the ERP's local token permanently — also revoke the app in Google Account permissions to revoke provider access. Adding a property, disabling or enabling a connection, and removing a connection are written to the integrations log with the organization, property ID and actor.
 
-The connector is the configuration surface. Day-to-day viewing happens in Marketing & Digital Analytics → **Website & App Analytics**, described in Module 10. That page requests the same read-only report and stores the aggregate result in `google_analytics_snapshots`; the hourly `analytics:sync-google` schedule refreshes only the properties whose mapping is set to hourly or daily. No ERP data is ever sent to Google Analytics.
+The connector is the configuration surface. Day-to-day viewing happens in Marketing & Digital Analytics → **Website & App Analytics**, described in Module 10. That page requests the same read-only report and stores one row per property, report menu, block, channel filter and period in `google_analytics_report_snapshots`; the hourly `analytics:sync-google` schedule refreshes only the properties whose mapping is set to hourly or daily, and realtime activity is read live and never stored. No ERP data is ever sent to Google Analytics.
 
 ## Google Search Console
 
@@ -138,7 +138,7 @@ A role with `integrations.category.seo_insights.view` or `integrations.category.
 
 ## Analytics and behavioural platform connectors
 
-The **Analytics & Reporting** group holds the Google Analytics 4 and Google Search Console cards described above plus eight read-only analytics connectors: Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare. They behave like the SEO and advertising cards: open the platform's dialog from its card, add one or more organization-scoped connections, and choose **Check access** to read that account's figures with the saved credentials.
+The **Analytics & Reporting** group holds the Google Analytics 4 and Google Search Console cards described above plus eight read-only analytics connectors: Microsoft Clarity, Matomo, Hotjar, Plausible, Mixpanel, Amplitude, PostHog and Cloudflare. They behave like the SEO and advertising cards: each card opens its own standalone configuration dialog for that one platform, where you add one or more organization-scoped connections and choose **Check access** to read that account's figures with the saved credentials.
 
 | Platform | Account identifier | Credentials you supply | What a check reads |
 | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ A role with `integrations.category.analytics.view` sees the whole group and its 
 
 ## Social and media analytics platform connectors
 
-The **Social & Media Analytics** group adds ten read-only connectors that complement Social Media Management: Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X (Twitter) Analytics, Pinterest Analytics, WhatsApp Business Insights, Telegram Bot API and Bunny.net. They use the same card, dialog and **Check access** behaviour as the other read-only groups, and they never publish posts, send messages, change Page settings or alter CDN configuration.
+The **Social & Media Analytics** group adds ten read-only connectors that complement Social Media Management: Facebook Page Insights, Instagram Insights, LinkedIn Company Page, YouTube Analytics, TikTok Display API, X (Twitter) Analytics, Pinterest Analytics, WhatsApp Business Insights, Telegram Bot API and Bunny.net. They use the same standalone per-platform dialog, card and **Check access** behaviour as the other read-only groups, and they never publish posts, send messages, change Page settings or alter CDN configuration.
 
 | Platform | Account identifier | Credentials you supply | What a check reads |
 | --- | --- | --- | --- |

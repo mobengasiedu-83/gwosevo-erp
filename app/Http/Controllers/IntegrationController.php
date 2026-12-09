@@ -142,12 +142,6 @@ class IntegrationController extends Controller
             'canManageAnalytics' => $categoryAccess['analytics']['manage'],
             'canViewHubSpot' => $categoryAccess['crm_import']['view'],
             'canManageHubSpot' => $categoryAccess['crm_import']['manage'],
-            'canViewSeoInsights' => $categoryAccess['seo_insights']['view'],
-            'canManageSeoInsights' => $categoryAccess['seo_insights']['manage'],
-            'canViewAdvertising' => $categoryAccess['advertising']['view'],
-            'canManageAdvertising' => $categoryAccess['advertising']['manage'],
-            'canViewSocialAnalytics' => $categoryAccess['social_analytics']['view'],
-            'canManageSocialAnalytics' => $categoryAccess['social_analytics']['manage'],
             'marketingPlatformCatalog' => MarketingPlatformCatalog::PROVIDERS,
             'marketingPlatformConnections' => $marketingPlatformConnections,
             'categoryAccess' => $categoryAccess,
@@ -303,6 +297,16 @@ class IntegrationController extends Controller
             ->exists();
         if ($exists) {
             return back()->with('success', 'That GA4 property is already connected to this organization.');
+        }
+
+        // A GA4 property reports to one organization at a time (task 1.02): a second organization
+        // mapping the same numeric property would read another tenant's figures.
+        $elsewhere = GoogleAnalyticsConnection::query()
+            ->where('organization_id', '!=', $org)
+            ->where('property_id', $data['property_id'])
+            ->exists();
+        if ($elsewhere) {
+            return back()->withErrors(['google_analytics' => 'GA4 property '.$data['property_id'].' is already mapped by another organization. A property reports to one organization only, so that organization has to remove its mapping before this one can add it.']);
         }
 
         GoogleAnalyticsConnection::query()->create([
