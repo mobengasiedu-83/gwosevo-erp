@@ -60,7 +60,15 @@ class WorkspaceNavigation
         if (app(Modules::class)->enabled('marketing') && ($user->can('marketing.view') || $user->can('marketing.analytics.view'))) {
             $groups['Marketing & Digital Analytics'] = [];
             if ($user->can('marketing.view')) {
-                $groups['Marketing & Digital Analytics'][] = ['label' => 'Marketing Dashboard', 'route' => 'marketing.index', 'match' => 'marketing.index', 'icon' => 'grid'];
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Marketing Dashboard', 'route' => 'marketing.index', 'parameters' => ['section' => 'overview'], 'match' => 'marketing.index', 'icon' => 'grid', 'default' => true];
+                foreach ([
+                    ['Campaigns', 'campaigns', 'activity'],
+                    ['Landing pages', 'landing-pages', 'file'],
+                    ['Affiliates & referrals', 'affiliates', 'users'],
+                    ['Contact preferences', 'consent', 'check'],
+                ] as [$label, $section, $icon]) {
+                    $groups['Marketing & Digital Analytics'][] = ['label' => $label, 'route' => 'marketing.index', 'parameters' => ['section' => $section], 'match' => 'marketing.index', 'icon' => $icon, 'child' => true];
+                }
             }
             if ($user->can('marketing.analytics.view')) {
                 $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.*', 'icon' => 'chart'];

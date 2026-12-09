@@ -92,6 +92,10 @@ class DigitalAnalyticsTest extends TestCase
             ->assertSee('mCini')
             ->assertSee('Organic Search')
             ->assertSee('+100%', false)
+            ->assertSee('Show the daily numbers')
+            ->assertSee('01 Dec')
+            ->assertSee('2026-12-01: 40 sessions, 30 active users')
+            ->assertSee('2026-12-02: 60 sessions, 50 active users')
             ->assertDontSee('Load latest 28-day figures');
 
         Http::assertSent(fn ($request) => str_contains($request->url(), ':runReport')
@@ -221,7 +225,14 @@ class DigitalAnalyticsTest extends TestCase
         $marketing = collect($groups['Marketing & Digital Analytics'] ?? [])->pluck('label')->all();
         $integration = collect($groups['Integration & API Management'] ?? [])->pluck('label')->all();
 
-        $this->assertSame(['Marketing Dashboard', 'Website & App Analytics'], $marketing);
+        $this->assertSame([
+            'Marketing Dashboard',
+            'Campaigns',
+            'Landing pages',
+            'Affiliates & referrals',
+            'Contact preferences',
+            'Website & App Analytics',
+        ], $marketing);
         $this->assertContains('Connector settings', $integration);
         $this->assertNotContains('Connector settings', $marketing);
 

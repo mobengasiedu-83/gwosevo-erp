@@ -4,7 +4,7 @@ $navigation = app(\App\Support\WorkspaceNavigation::class)->groups(auth()->user(
 $currentLabel = $pageTitle ?: (request()->routeIs('user-manual') ? 'User manual' : 'Workspace');
 $matchesNavigationLink = fn ($link) => request()->routeIs($link['match']) && collect($link['parameters'] ?? [])->every(function ($value, $key) use ($link) {
     $actual = request()->route($key) ?? request()->query($key);
-    if ($actual === null && ($link['default'] ?? false) && $key === 'section') $actual = 'status';
+    if ($actual === null && ($link['default'] ?? false) && $key === 'section') $actual = $link['parameters']['section'] ?? 'status';
     return (string) $actual === (string) $value;
 });
 $navigationHref = fn ($link) => route($link['route'], $link['parameters'] ?? [])

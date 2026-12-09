@@ -33,12 +33,17 @@ class MarketingController extends Controller
         return $id;
     }
 
+    /** Dashboard sections reachable from the Marketing & Digital Analytics sidebar submenu. */
+    private const DASHBOARD_SECTIONS = ['overview', 'campaigns', 'landing-pages', 'affiliates', 'consent'];
+
     public function index(Request $request, LeadAccess $access)
     {
         $this->enabled(); abort_unless($request->user()->can('marketing.view'), 403); $org = $this->org($request);
+        $section = $this->dashboardSection($request);
         $campaigns = MarketingCampaign::where('organization_id', $org)->with(['owner', 'landingPages'])->withCount(['tasks'])->latest()->paginate(15)->withQueryString();
-        $campaignOptions = MarketingCampaign::where('organization_id', $org)->orderBy('name')->get();
+        $campaignOptions = MarketingCampaign::where('organization_id', $org)->with(['landingPages' => fn ($q) => $q->orderBy('title')])->orderBy('name')->get();
         $all = MarketingCampaign::where('organization_id', $org);
+        $campaignChart = $this->campaignChart((clone $all)->get(['status', 'channel', 'budget', 'actual_spend']));
         $leads = app(Modules::class)->enabled('crm') && $request->user()->can('leads.view') ? $access->query($request->user(), $org) : null;
         $leadCount = $leads ? (clone $leads)->whereNotNull('marketing_campaign_id')->count() : null;
         $convertedCount = $leads ? (clone $leads)->whereNotNull('marketing_campaign_id')->whereNotNull('converted_at')->count() : null;
@@ -50,7 +55,52 @@ class MarketingController extends Controller
         $consents = $request->user()->can('marketing.consent.manage')
             ? MarketingConsent::where('organization_id', $org)->latest('updated_at')->orderByDesc('id')->paginate((int) app(Settings::class)->get('pagination', 15), ['*'], 'consents')->withQueryString()
             : new LengthAwarePaginator([], 0, (int) app(Settings::class)->get('pagination', 15));
-        return view('marketing.index', compact('campaigns', 'campaignOptions', 'stats', 'affiliates', 'owners', 'sources', 'industries', 'consents'));
+        return view('marketing.index', compact('campaigns', 'campaignOptions', 'stats', 'affiliates', 'owners', 'sources', 'industries', 'consents', 'section', 'campaignChart'));
+    }
+
+    /**
+     * Resolve the requested dashboard section, falling back to the overview for unknown values.
+     */
+    private function dashboardSection(Request $request): string
+    {
+        $section = (string) $request->query('section', 'overview');
+
+        return in_array($section, self::DASHBOARD_SECTIONS, true) ? $section : 'overview';
+    }
+
+    /**
+     * Aggregate the campaign register into chart totals: status mix, channel budget and spend.
+     *
+     * @param  \Illuminate\Support\Collection<int, MarketingCampaign>  $campaigns
+     * @return array{total: int, statuses: array<string, int>, channels: array<string, array{campaigns: int, budget: float, spend: float}>, budget: float, spend: float}
+     */
+    private function campaignChart($campaigns): array
+    {
+        $statuses = [];
+        foreach (['planned', 'active', 'paused', 'completed'] as $status) {
+            $statuses[$status] = $campaigns->where('status', $status)->count();
+        }
+        foreach ($campaigns->pluck('status')->filter()->unique() as $status) {
+            $statuses[$status] ??= $campaigns->where('status', $status)->count();
+        }
+
+        $channels = [];
+        foreach (['email', 'sms', 'digital', 'event', 'referral'] as $channel) {
+            $rows = $campaigns->where('channel', $channel);
+            $channels[$channel] = [
+                'campaigns' => $rows->count(),
+                'budget' => (float) $rows->sum('budget'),
+                'spend' => (float) $rows->sum('actual_spend'),
+            ];
+        }
+
+        return [
+            'total' => $campaigns->count(),
+            'statuses' => $statuses,
+            'channels' => $channels,
+            'budget' => (float) $campaigns->sum('budget'),
+            'spend' => (float) $campaigns->sum('actual_spend'),
+        ];
     }
 
     public function storeCampaign(Request $request, LeadAccess $access)
@@ -120,7 +170,7 @@ class MarketingController extends Controller
         $this->enabled(); abort_unless($request->user()->can('marketing.landing_pages.manage'), 403); $org = $this->org($request);
         $data = $request->validate(['campaign_id' => ['required','integer'], 'title' => ['required','string','max:180'], 'description' => ['nullable','string','max:5000'], 'slug' => ['nullable','string','max:100','regex:/^[A-Za-z0-9][A-Za-z0-9-]*$/']]);
         $campaign = MarketingCampaign::where('organization_id', $org)->findOrFail($data['campaign_id']);
-        $slug = Str::slug($data['slug'] ?: $data['title']);
+        $slug = Str::slug(($data['slug'] ?? null) ?: $data['title']);
         abort_if($slug === '' || MarketingLandingPage::where('slug', $slug)->exists(), 422, 'Choose a unique URL slug.');
         $page = MarketingLandingPage::create(['organization_id' => $org, 'campaign_id' => $campaign->id, 'slug' => $slug, 'title' => $data['title'], 'description' => $data['description'] ?? null, 'is_published' => $request->boolean('is_published'), 'created_by' => $request->user()->id]);
         return back()->with('success', 'Landing page saved: '.route('marketing.landing.show', $page->slug));
