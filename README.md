@@ -43,3 +43,44 @@ Reference import/export supports CSV and XLSX, up to 1,000 data rows and 2 MB. T
 Modules 01–22 are installed locally. External SSO and mail-delivery acceptance, continuous workers/scheduler, production backup/restore and business UAT remain deployment responsibilities.
 
 See [installation review](docs/module-installation-review.md), [Module 01](docs/module-one.md) and [Module 02](docs/module-two.md) and [Module 03](docs/module-three.md) for implementation details and boundaries.
+
+## Deployment Of Update
+ssh user@IP_Address
+sudo -i
+
+export SITE_USER='erp.gwosevo.com_cwqrsff9a4'
+export PHP_BIN='/opt/plesk/php/8.4/bin/php'
+APP='/var/www/vhosts/erp.gwosevo.com/httpdocs/gwosevo-erp'
+cd "$APP"
+
+git status --short --branch
+git fetch origin
+git log -1 --oneline HEAD
+git log -1 --oneline origin/main
+git diff --stat HEAD..origin/main
+git pull --ff-only origin main
+
+node --version
+npm --version
+npm ci
+npm run build
+
+artisan() {
+  sudo -u "$SITE_USER" -- "$PHP_BIN" "$APP/artisan" "$@"
+}
+
+artisan migrate:status --no-ansi
+artisan migrate --force
+artisan db:seed --class=IdentitySeeder --force
+
+artisan config:clear
+artisan route:clear
+artisan view:clear
+artisan event:clear
+
+artisan queue:restart
+# If Horizon is running:
+artisan horizon:terminate
+
+curl -sS -o /dev/null -w 'HTTP %{http_code}\n' https://erp.gwosevo.com
+artisan migrate:status --no-ansi

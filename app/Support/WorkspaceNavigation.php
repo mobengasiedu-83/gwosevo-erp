@@ -307,7 +307,7 @@ class WorkspaceNavigation
             }
         }
 
-        $order = ['Workspace', 'CRM & Customer Management', 'Social Media Management', 'Integration & API Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Administration'];
+        $order = ['Workspace', 'CRM & Customer Management', 'Social Media Management', 'Commercial & Sales', 'Customer Experience', 'Human Resources', 'Operations & Projects', 'Procurement & Assets', 'Finance', 'Knowledge & Intelligence', 'Integration & API Management', 'Administration'];
         $orderedGroups = [];
 
         foreach ($order as $group) {
