@@ -97,7 +97,8 @@ class UserController extends Controller
     {
         $invitations->send($user);
 
-        return back()->with('success', 'A fresh invitation was sent. Previous invitations are invalid.');
+        // Resending is the end of the task; return to the list instead of the account form.
+        return to_route('identity.users.index')->with('success', 'A fresh invitation was sent. Previous invitations are invalid.');
     }
 
     public function revoke(User $user)

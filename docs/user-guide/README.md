@@ -221,7 +221,7 @@ Open **Audit history** in System configuration to inspect configuration and stru
 
 Use **Organization structure** for branches, positions, managers and cost allocations after membership exists. Team/department assignments must belong to the selected organization. A team-scope membership requires a team; department scope requires a department.
 
-Delivery failure leaves an invited account available for retry. Open that account and resend; do not create a duplicate. Resending invalidates previous invitations. Do not send or store an administrator's password in a user's invitation.
+Delivery failure leaves an invited account available for retry. Open that account and resend; do not create a duplicate. Resending invalidates previous invitations and returns you to the **Users** list with a confirmation notice. Do not send or store an administrator's password in a user's invitation.
 
 ### Change access or account status
 

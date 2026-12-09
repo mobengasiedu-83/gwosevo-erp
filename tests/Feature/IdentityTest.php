@@ -489,6 +489,22 @@ class IdentityTest extends TestCase
         $this->assertNotNull(UserInvitation::where('user_id', $account->id)->firstOrFail()->revoked_at);
     }
 
+    public function test_resending_an_invitation_returns_to_the_user_list(): void
+    {
+        Notification::fake();
+        $this->actingAsVerified($this->admin);
+        $account = User::create(['name' => 'Pending Staff', 'email' => 'pending@example.test', 'password' => Str::random(64), 'status' => 'invited', 'active_organization_id' => $this->organization->id]);
+        UserInvitation::create(['user_id' => $account->id, 'token_hash' => hash('sha256', 'stale-token'), 'expires_at' => now()->addDay()]);
+
+        $this->post('/admin/identity/users/'.$account->id.'/resend')
+            ->assertRedirect(route('identity.users.index'))
+            ->assertSessionHas('success', 'A fresh invitation was sent. Previous invitations are invalid.');
+
+        Notification::assertSentTo($account, UserInvitationNotification::class);
+        $this->assertSame(0, UserInvitation::where('user_id', $account->id)->whereNull('revoked_at')->where('token_hash', hash('sha256', 'stale-token'))->count());
+        $this->assertSame(1, UserInvitation::where('user_id', $account->id)->whereNull('revoked_at')->count());
+    }
+
     public function test_quick_navigation_respects_role_and_module_access(): void
     {
         $staff = $this->user();

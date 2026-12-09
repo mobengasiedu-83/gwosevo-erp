@@ -46,7 +46,7 @@ The supplied tenant/client identifiers and unauthenticated SMTP relay configurat
 
 The production login and invitation/reset pages are served at <https://erp.gwosevo.com>. Keep `APP_URL`, `ENTRA_REDIRECT_URI` and the corresponding Microsoft Entra Web callback aligned with this domain; update all three together if the domain changes.
 
-Invitation delivery is synchronous so errors are visible and resending is possible. A failed delivery leaves the account invited but revokes the attempted token. Log/array transports are blocked for real invitation/reset delivery to avoid writing credential-setting links into logs. Tests use notification fakes. No test mail is sent to real users during installation.
+Invitation delivery is synchronous so errors are visible and resending is possible. A successful resend from the account screen redirects to the user list with a confirmation, so the administrator does not remain on the edit form; a failed delivery returns to that form with the error. A failed delivery leaves the account invited but revokes the attempted token. Log/array transports are blocked for real invitation/reset delivery to avoid writing credential-setting links into logs. Tests use notification fakes. No test mail is sent to real users during installation.
 
 ## Data and operations
 
