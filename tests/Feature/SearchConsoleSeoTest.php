@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Integrations\GoogleSearchConsoleReporter;
 use App\Domain\Integrations\ProviderRequestException;
 use App\Domain\Integrations\SearchConsoleInspectionService;
 use App\Jobs\InspectSearchConsoleUrl;
@@ -419,6 +420,46 @@ class SearchConsoleSeoTest extends TestCase
             ->assertSuccessful();
 
         Queue::assertPushed(SyncSearchConsoleSiteJob::class, fn ($job) => $job->siteId === (int) $site->id);
+    }
+
+    /** A property with no submitted sitemap answers an empty document, which is not a failed listing. */
+    public function test_a_property_without_sitemaps_is_stored_as_an_empty_list(): void
+    {
+        $this->settings();
+        $site = $this->site();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'gsc-token']),
+            'https://www.googleapis.com/webmasters/v3/sites/*/sitemaps' => Http::response('{}'),
+        ]);
+
+        $this->actingAsVerified($this->seoManager)
+            ->post(route('marketing.search.sitemaps.refresh'), ['site' => $site->id])
+            ->assertSessionHas('success');
+
+        $this->assertSame(0, GoogleSearchConsoleSitemap::query()->where('google_search_console_site_id', $site->id)->count());
+        $this->assertNotNull($site->refresh()->sitemaps_checked_at);
+    }
+
+    /** An account that can read no property is a verification failure, not a broken site listing. */
+    public function test_an_account_without_a_verified_property_is_reported_as_no_access(): void
+    {
+        $settings = $this->settings();
+        $site = $this->site();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'gsc-token']),
+            'https://www.googleapis.com/webmasters/v3/sites' => Http::response('{}'),
+        ]);
+        $reporter = app(GoogleSearchConsoleReporter::class);
+
+        $this->assertSame([], $reporter->listVerifiedSites($settings, $site));
+
+        try {
+            $reporter->verifySite($settings, $site);
+            $this->fail('An account that cannot read the property must not verify.');
+        } catch (ProviderRequestException $exception) {
+            $this->assertSame(403, $exception->httpStatus);
+            $this->assertStringContainsString('site access verification', $exception->getMessage());
+        }
     }
 
     private function site(): GoogleSearchConsoleSite

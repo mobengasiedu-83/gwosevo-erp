@@ -184,7 +184,8 @@ class GoogleSearchConsoleReporter
             throw new ProviderRequestException('Google Search Console', 'sitemap listing', $response->status());
         }
 
-        $entries = $response->json('sitemap');
+        $entries = $response->json('sitemap') ?? [];
+        // A property with no submitted sitemaps answers `{}` instead of an empty list.
         if (! is_array($entries)) {
             throw new ProviderRequestException('Google Search Console', 'sitemap listing');
         }
@@ -524,7 +525,8 @@ class GoogleSearchConsoleReporter
             throw new ProviderRequestException('Google Search Console', 'site listing', $response->status());
         }
 
-        $entries = $response->json('siteEntry');
+        $entries = $response->json('siteEntry') ?? [];
+        // An account with no verified property answers `{}`; the caller then reports "no access".
         if (! is_array($entries)) {
             throw new ProviderRequestException('Google Search Console', 'site listing');
         }
