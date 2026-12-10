@@ -59,6 +59,7 @@ class AdvertisingSyncService
             ->orderBy('id')
             ->get();
 
+        /** @var array{synced: int, skipped: int, failed: list<array{account: string, message: string}>} $result */
         $result = ['synced' => 0, 'skipped' => 0, 'failed' => []];
         foreach ($accounts as $account) {
             $connection = $account->connection;
@@ -126,7 +127,8 @@ class AdvertisingSyncService
      */
     private function store(AdAccount $account, array $report, array $window): AdAccount
     {
-        return DB::transaction(function () use ($account, $report, $window) {
+        /** @var AdAccount $stored */
+        $stored = DB::transaction(function () use ($account, $report, $window): AdAccount {
             AdDailyFact::query()
                 ->where('ad_account_id', (int) $account->id)
                 ->whereBetween('fact_date', [$window['start']->toDateString(), $window['end']->toDateString()])
@@ -135,18 +137,25 @@ class AdvertisingSyncService
             AdEntity::query()->where('ad_account_id', (int) $account->id)->delete();
 
             $capturedAt = now();
-            $currency = $report['currency'] ?? null;
+            $currency = $this->currency($report['currency'] ?? null);
             $organizationId = (int) $account->organization_id;
             $baseCurrency = (string) config('erp.advertising.base_currency', 'GHS');
             $attribution = (string) ($report['attribution'] ?? 'provider_default');
+
+            /** @var list<array<string, mixed>> $facts */
             $facts = [];
+            /** @var array<string, int> $counts */
             $counts = [];
+            /** @var array<string, true> $missing */
             $missing = [];
 
             foreach ((array) $report['levels'] as $level => $rows) {
                 $counts[$level] = 0;
                 foreach ((array) $rows as $row) {
-                    $nativeCurrency = $row['currency'] ?? $currency;
+                    // A provider may report a blank or non-string currency on a row. The account's
+                    // own currency is used then, so the amount is still converted with an approved
+                    // rate instead of being reported as an unknown currency.
+                    $nativeCurrency = $this->currency($row['currency'] ?? null) ?? $currency;
                     $amount = $this->fx->convert($organizationId, $baseCurrency, $nativeCurrency, $row['date'], (float) ($row['spend'] ?? 0));
                     $value = $this->fx->convert($organizationId, $baseCurrency, $nativeCurrency, $row['date'], (float) ($row['conversion_value'] ?? 0));
                     if ($amount['converted'] === null && (float) ($row['spend'] ?? 0) > 0) {
@@ -189,6 +198,7 @@ class AdvertisingSyncService
                 AdDailyFact::query()->insert($chunk);
             }
 
+            /** @var list<array<string, mixed>> $entities */
             $entities = [];
             foreach ((array) $report['entities'] as $entity) {
                 $entities[] = [
@@ -237,6 +247,8 @@ class AdvertisingSyncService
 
             return $account->refresh();
         });
+
+        return $stored;
     }
 
     /**

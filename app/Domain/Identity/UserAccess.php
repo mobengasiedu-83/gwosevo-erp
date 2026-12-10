@@ -8,6 +8,11 @@ use Illuminate\Validation\ValidationException;
 
 class UserAccess
 {
+    /**
+     * The access a review decision is recorded against.
+     *
+     * @return array<string, mixed>
+     */
     public function snapshot(User $user): array
     {
         $user->unsetRelation('roles')->unsetRelation('permissions')->unsetRelation('organizations');
@@ -28,12 +33,21 @@ class UserAccess
      * Compare a stored snapshot with the user's current access. A JSON column
      * returns object keys in the database's own order, so the comparison has to
      * be canonical rather than positional.
+     *
+     * @param  array<string, mixed>  $snapshot
      */
     public function unchanged(User $user, array $snapshot): bool
     {
         return $this->canonical($this->snapshot($user)) === $this->canonical($snapshot);
     }
 
+    /**
+     * A stable string for an access snapshot: keys sorted at every level, so two
+     * snapshots that hold the same access compare equal whatever order the
+     * database returned the object keys in.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
     private function canonical(array $snapshot): string
     {
         $sort = function (array $value) use (&$sort): array {
@@ -49,9 +63,19 @@ class UserAccess
             return $value;
         };
 
-        return json_encode($sort($snapshot));
+        $sorted = $sort($snapshot);
+        // json_encode() returns false on invalid UTF-8. Comparing that false with
+        // another false used to read as "unchanged", which would let a review pass
+        // without anyone looking at the changed access, so a value that cannot be
+        // encoded is compared through its serialized form instead.
+        $encoded = json_encode($sorted, JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return $encoded === false ? 'serialized:'.serialize($sorted) : 'json:'.$encoded;
     }
 
+    /**
+     * @param  list<string>  $roles
+     */
     public function guardAdministrator(User $user, string $status, array $roles): void
     {
         if ($user->hasRole('Administrator') && ($status !== 'active' || ! in_array('Administrator', $roles, true))) {
