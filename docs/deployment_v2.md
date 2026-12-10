@@ -35,5 +35,14 @@ artisan queue:restart
 # If Horizon is running:
 artisan horizon:terminate
 
+artisan horizon:status
+
 curl -sS -o /dev/null -w 'HTTP %{http_code}\n' https://erp.gwosevo.com
 artisan migrate:status --no-ansi
+
+curl -fsS --max-time 15 -o /dev/null \
+  -w 'ERP health: HTTP %{http_code}\n' https://erp.gwosevo.com/up
+
+  artisan tinker --execute='dump(config("queue.default"));'
+pgrep -af 'artisan (horizon|queue:work|queue:listen)'
+command -v supervisorctl >/dev/null && supervisorctl status
