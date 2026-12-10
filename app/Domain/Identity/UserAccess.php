@@ -24,6 +24,34 @@ class UserAccess
         ];
     }
 
+    /**
+     * Compare a stored snapshot with the user's current access. A JSON column
+     * returns object keys in the database's own order, so the comparison has to
+     * be canonical rather than positional.
+     */
+    public function unchanged(User $user, array $snapshot): bool
+    {
+        return $this->canonical($this->snapshot($user)) === $this->canonical($snapshot);
+    }
+
+    private function canonical(array $snapshot): string
+    {
+        $sort = function (array $value) use (&$sort): array {
+            foreach ($value as $key => $item) {
+                if (is_array($item)) {
+                    $value[$key] = array_is_list($item)
+                        ? array_map(fn ($entry) => is_array($entry) ? $sort($entry) : $entry, $item)
+                        : $sort($item);
+                }
+            }
+            ksort($value);
+
+            return $value;
+        };
+
+        return json_encode($sort($snapshot));
+    }
+
     public function guardAdministrator(User $user, string $status, array $roles): void
     {
         if ($user->hasRole('Administrator') && ($status !== 'active' || ! in_array('Administrator', $roles, true))) {

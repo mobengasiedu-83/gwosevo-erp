@@ -54,7 +54,7 @@ class TicketController extends Controller
         $teams = Team::where('organization_id', $org)->where('is_active', true)->orderBy('name')->get();
         $agents = User::where('status', 'active')->whereHas('organizations', fn ($q) => $q->whereKey($org))->orderBy('name')->get();
         $calls = CallRecord::where('organization_id', $org)->latest('started_at')->limit(50)->get();
-        $slaPolicies = TicketSlaPolicy::where('organization_id', $org)->with('escalationOwner')->orderByRaw("FIELD(priority, 'critical','high','normal','low')")->get();
+        $slaPolicies = TicketSlaPolicy::where('organization_id', $org)->with('escalationOwner')->orderedByPriority()->get();
         return view('support.tickets.index', compact('tickets', 'stats', 'categories', 'teams', 'agents', 'calls', 'slaPolicies'));
     }
 

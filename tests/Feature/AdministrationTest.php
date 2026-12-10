@@ -124,8 +124,13 @@ class AdministrationTest extends TestCase
         $this->actingAsVerified($this->admin)->put('/admin/modules/crm', ['enabled' => 0])->assertRedirect();
         $this->get('/leads')->assertNotFound();
         $this->post('/leads', ['first_name' => 'Ama'])->assertNotFound();
-        $this->put('/admin/modules/administration', ['enabled' => 0])->assertStatus(422);
-        $this->put('/admin/modules/finance', ['enabled' => 1])->assertStatus(422);
+        foreach (['administration', 'identity', 'organization'] as $core) {
+            $this->put('/admin/modules/'.$core, ['enabled' => 0])->assertStatus(422);
+        }
+        $this->put('/admin/modules/finance', ['enabled' => 1])->assertRedirect();
+        $this->put('/admin/modules/finance', ['enabled' => 0])->assertRedirect();
+        $this->put('/admin/modules/finance', ['enabled' => 1])->assertRedirect();
+        $this->put('/admin/modules/finance', ['enabled' => 'not-a-boolean'])->assertStatus(302)->assertSessionHasErrors('enabled');
         $this->put('/admin/modules/crm', ['enabled' => 1])->assertRedirect();
         $this->get('/leads')->assertOk();
     }

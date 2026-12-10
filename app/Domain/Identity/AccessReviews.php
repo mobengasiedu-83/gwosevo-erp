@@ -34,7 +34,7 @@ class AccessReviews
             }
             foreach ($items as $item) {
                 $user = User::whereKey($item->user_id)->lockForUpdate()->firstOrFail();
-                if (app(UserAccess::class)->snapshot($user) !== $item->snapshot) {
+                if (! app(UserAccess::class)->unchanged($user, $item->snapshot)) {
                     throw ValidationException::withMessages(['review' => 'User access changed during the review. Refresh the affected item and decide again.']);
                 }
                 if ($item->decision === 'revoke') {

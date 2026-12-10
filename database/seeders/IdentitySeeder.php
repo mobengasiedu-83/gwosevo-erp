@@ -35,9 +35,11 @@ class IdentitySeeder extends Seeder
         $securityPermissions = ['security.view','security.manage','security.incidents.manage','security.backups.manage','security.retention.manage'];
         $commercialPermissions = ['commercial.view', 'commercial.prices.manage', 'commercial.prices.approve', 'commercial.discounts.view'];
         $permissions = ['leads.view', 'leads.create', 'leads.update', 'leads.archive', 'leads.export', 'leads.approve', 'leads.assign', 'leads.qualify', 'leads.convert', 'leads.disqualify', 'leads.import', 'leads.reports.view', 'leads.rules.manage', 'leads.duplicate.review', 'opportunities.view', 'opportunities.create', 'opportunities.update', 'opportunities.assign', 'opportunities.approve', 'opportunities.catalog.manage', 'opportunities.targets.manage', 'opportunities.reports.view', 'quotes.view', 'quotes.create', 'quotes.update', 'quotes.approve', 'contracts.view', 'contracts.create', 'contracts.update', 'contracts.templates.manage', 'contracts.onboarding.manage', 'contracts.handover', 'contracts.portal.manage', 'calls.view', 'calls.disposition', 'calls.configure', 'calls.dial', 'calls.recordings.view', 'calls.supervise', 'calls.qa.manage', ...$commercialPermissions, ...$ticketPermissions, ...$smsPermissions, ...$marketingPermissions, ...$socialPermissions, ...$hrPermissions, ...$recruitmentPermissions, ...$performancePermissions, ...$attendancePermissions, ...$projectPermissions, ...$financePermissions, ...$procurementPermissions, ...$knowledgePermissions, ...$reportPermissions, ...$executivePermissions, ...$automationPermissions, ...$integrationPermissions, ...$securityPermissions];
+        $registered = Permission::query()->pluck('name')->all();
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'web');
         }
+        $newPermissions = array_values(array_diff($permissions, $registered));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         foreach ([
             'Administrator' => $permissions,
@@ -55,21 +57,25 @@ class IdentitySeeder extends Seeder
                 $role->givePermissionTo($grants);
             }
         }
-        // Add newly registered permissions to built-in roles without removing administrator custom grants.
+        // Extend built-in roles with the permissions this release registers for the first time, so a
+        // reseed never restores a grant an administrator removed from an existing role.
         foreach ([
             'Administrator' => $permissions,
             'Sales' => ['commercial.view', 'commercial.prices.manage', 'commercial.discounts.view', 'opportunities.catalog.manage', 'opportunities.targets.manage'],
-            'Finance' => ['commercial.view', 'commercial.prices.approve', 'commercial.discounts.view'],
+            'Finance' => ['commercial.view', 'commercial.prices.approve', 'commercial.discounts.view', ...$financePermissions],
             'Knowledge Manager' => $knowledgePermissions,
             'Executive' => [...$executivePermissions, 'marketing.attribution.view', 'leads.view', 'opportunities.view'],
             'Social Media Manager' => [...$socialPermissions, 'leads.view', 'leads.create', 'integrations.category.lead_capture.view', 'integrations.category.lead_capture.manage'],
-            'Support' => ['tickets.view', 'tickets.create', 'tickets.update', 'tickets.assign', 'tickets.reply', 'tickets.internal', 'tickets.manage', 'tickets.reports', 'tickets.portal'],
-            'Operations' => ['tickets.view', 'tickets.create', 'tickets.update', 'tickets.assign', 'tickets.reply', 'tickets.internal', 'tickets.reports', 'projects.view','projects.tasks.manage','projects.tasks.assign','projects.comments','projects.attachments','projects.time.manage','projects.reports.view'],
-            'Finance' => ['finance.view','finance.invoices.manage','finance.approve','finance.payments.manage','finance.credits.manage','finance.expenses.manage','finance.expenses.approve','finance.budgets.manage','finance.taxes.manage','finance.limits.manage','finance.reports.view','finance.export','finance.recurring.manage'],
+            'Support' => $ticketPermissions,
+            'Operations' => ['tickets.view','tickets.create','tickets.update','tickets.assign','tickets.reply','tickets.internal','tickets.reports','projects.view','projects.tasks.manage','projects.tasks.assign','projects.comments','projects.attachments','projects.time.manage','projects.reports.view'],
             'Procurement' => $procurementPermissions,
             'Human Resources' => [...$hrPermissions, 'recruitment.view','recruitment.manage','recruitment.applications.view','recruitment.applications.manage','recruitment.interviews.manage','recruitment.assessments.manage','recruitment.offers.manage','recruitment.hire','recruitment.reports.view','performance.view','performance.reviews.self','performance.reviews.manager','performance.kpis.manage','performance.feedback.manage','performance.feedback.respond','performance.plans.manage','performance.reports.view', ...$attendancePermissions],
         ] as $name => $grants) {
-            Role::findOrCreate($name, 'web')->givePermissionTo($grants);
+            $role = Role::findOrCreate($name, 'web');
+            $grant = $role->wasRecentlyCreated ? $grants : array_values(array_intersect($grants, $newPermissions));
+            if ($grant !== []) {
+                $role->givePermissionTo($grant);
+            }
         }
         foreach (['Sales', 'Operations', 'Human Resources', 'Finance', 'Support', 'Read Only'] as $name) {
             $role = Role::findOrCreate($name, 'web');

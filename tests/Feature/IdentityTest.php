@@ -284,6 +284,22 @@ class IdentityTest extends TestCase
         $this->post('/identity/reviews/'.$review->id.'/complete')->assertStatus(422);
     }
 
+    public function test_access_review_accepts_snapshots_read_back_in_a_different_key_order(): void
+    {
+        $staff = $this->user();
+        $this->actingAsVerified($this->admin);
+        $review = app(AccessReviews::class)->create('Reordered review', $this->admin, $this->admin, now()->addDay()->toDateTimeString());
+        foreach (AccessReviewItem::where('access_review_id', $review->id)->get() as $item) {
+            // A MySQL JSON column returns object keys in its own order, so the stored
+            // snapshot can differ from a fresh one by key order alone.
+            $item->update(['snapshot' => array_reverse($item->snapshot, true)]);
+            $this->put('/identity/reviews/'.$review->id.'/items/'.$item->id, ['decision' => $item->user_id === $staff->id ? 'revoke' : 'retain', 'notes' => 'Fixture evidence'])->assertRedirect();
+        }
+        $this->post('/identity/reviews/'.$review->id.'/complete')->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('inactive', $staff->fresh()->status);
+        $this->assertNotNull($review->fresh()->completed_at);
+    }
+
     public function test_access_review_rejects_stale_snapshots_and_unassigned_reviewers(): void
     {
         $staff = $this->user();

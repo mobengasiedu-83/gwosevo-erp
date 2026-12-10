@@ -105,7 +105,13 @@ class CommercialController extends Controller
     public function onboarding(Request $request,CommercialAccess $access)
     {
         $this->enabled();abort_unless($request->user()->can('contracts.view'),403);
-        $contracts=$access->contracts($request->user())->with('opportunity.account')->withCount(['onboardingItems as open_onboarding_items'=>fn($q)=>$q->whereNotIn('status',['complete','approved'])])->having('open_onboarding_items','>',0)->latest()->paginate(20);
+        $openItems = fn ($query) => $query->whereNotIn('status', ['complete', 'approved']);
+        $contracts = $access->contracts($request->user())
+            ->with('opportunity.account')
+            ->withCount(['onboardingItems as open_onboarding_items' => $openItems])
+            ->whereHas('onboardingItems', $openItems)
+            ->latest()
+            ->paginate(20);
         return view('commercial.contract-queue', ['title'=>'Customer Onboarding','description'=>'Contracts with outstanding activation checklist work.','contracts'=>$contracts]);
     }
 

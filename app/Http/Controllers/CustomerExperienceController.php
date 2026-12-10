@@ -135,7 +135,7 @@ class CustomerExperienceController extends Controller
         $this->enabled();
         abort_unless($request->user()->can('tickets.view'), 403);
         $organizationId = $this->organization($request);
-        $policies = TicketSlaPolicy::where('organization_id', $organizationId)->with('escalationOwner')->orderByRaw("FIELD(priority, 'critical','high','normal','low')")->get();
+        $policies = TicketSlaPolicy::where('organization_id', $organizationId)->with('escalationOwner')->orderedByPriority()->get();
         $breached = Ticket::where('organization_id', $organizationId)->whereNotIn('status', ['resolved', 'closed'])->where(fn ($q) => $q->whereNotNull('response_breached_at')->orWhereNotNull('resolution_breached_at'))->with(['assignee', 'team'])->latest('updated_at')->paginate(25);
         $stats = ['open' => Ticket::where('organization_id', $organizationId)->whereNotIn('status', ['resolved', 'closed'])->count(), 'breached' => Ticket::where('organization_id', $organizationId)->where(fn ($q) => $q->whereNotNull('response_breached_at')->orWhereNotNull('resolution_breached_at'))->count()];
         $agents = \App\Models\User::where('status', 'active')->whereHas('organizations', fn ($q) => $q->whereKey($organizationId))->orderBy('name')->get();

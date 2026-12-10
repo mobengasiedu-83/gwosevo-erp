@@ -303,7 +303,7 @@ class WorkspaceNavigation
             $groups['Administration'] = [
                 ['label' => 'Organization', 'route' => 'structure.index', 'parameters' => ['section' => 'organization'], 'match' => 'structure.index', 'icon' => 'users'],
                 ['label' => 'Departments', 'route' => 'structure.index', 'parameters' => ['section' => 'departments'], 'match' => 'structure.index', 'icon' => 'grid'],
-                ['label' => 'Users', 'route' => 'identity.users.index', 'match' => 'identity.users.*', 'icon' => 'users'],
+                ['label' => 'Users & access', 'route' => 'identity.users.index', 'match' => 'identity.users.*', 'icon' => 'users'],
                 ['label' => 'Roles', 'route' => 'identity.roles.index', 'parameters' => ['section' => 'roles'], 'match' => 'identity.roles.*', 'icon' => 'shield'],
                 ['label' => 'Permissions', 'route' => 'identity.roles.index', 'parameters' => ['section' => 'permissions'], 'match' => 'identity.roles.*', 'icon' => 'key'],
                 ...((app(Modules::class)->enabled('automation') && $user->canAny(['automation.view', 'automation.approve', 'automation.manage'])) ? [['label' => 'Approvals', 'route' => 'automation.index', 'match' => 'automation.*', 'icon' => 'check']] : [['label' => 'Approvals', 'route' => 'workspace.approvals.index', 'match' => 'workspace.approvals.*', 'icon' => 'check']]),
