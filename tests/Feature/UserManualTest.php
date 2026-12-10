@@ -17,12 +17,12 @@ class UserManualTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * The supplied top-level menu order, including the two areas documented
-     * after it was delivered.
+     * Guide cards follow the workspace sidebar order.
      */
     private const TOP_LEVEL_GUIDES = [
         'module-one-workspace.md',
         'module-two-crm.md',
+        'top-level-module-twelve-marketing-digital-analytics.md',
         'module-three-social-media.md',
         'top-level-module-four-commercial-sales.md',
         'top-level-module-five-customer-experience.md',
@@ -31,9 +31,8 @@ class UserManualTest extends TestCase
         'top-level-module-eight-procurement-assets.md',
         'top-level-module-nine-finance.md',
         'top-level-module-ten-knowledge-intelligence.md',
-        'top-level-module-eleven-administration.md',
-        'top-level-module-twelve-marketing-digital-analytics.md',
         'top-level-module-thirteen-integration-api-management.md',
+        'top-level-module-eleven-administration.md',
     ];
 
     private User $admin;
@@ -51,12 +50,16 @@ class UserManualTest extends TestCase
     {
         $response = $this->actingAsVerified($this->admin)->get('/user-manual')
             ->assertOk()
-            ->assertSee('all 13 top-level menu areas')
-            ->assertSee('<strong>Workspace</strong><small>', false)
-            ->assertSee('Module 12 is')
-            ->assertSee('Module 13 is')
-            ->assertSee('Marketing &amp; Digital Analytics', false)
-            ->assertSee('Integration &amp; API Management', false);
+            ->assertSee('Module guides')
+            ->assertSeeInOrder([
+                '<strong>Workspace</strong>',
+                '<strong>Marketing &amp; Digital Analytics</strong>',
+                '<strong>Social Media Management</strong>',
+                '<strong>Integration &amp; API Management</strong>',
+                '<strong>Administration</strong>',
+            ], false)
+            ->assertSee('href="#troubleshooting"', false)
+            ->assertSee('id="troubleshooting"', false);
 
         $topLevelDocuments = $response->viewData('topLevelDocuments');
 

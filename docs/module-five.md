@@ -18,9 +18,9 @@
 
 1. Sign in as Administrator and confirm **System configuration → Modules → Sales Pipeline & Opportunities** is enabled.
 2. Open **Commercial & Sales → Service Catalogue**.
-3. Enter the four approved strategic service line names and seven approved integrated service package names. The supplied ERP documents specify the counts, not the names. The application intentionally does not invent the company's offerings.
+3. Enter the service lines and packages approved by your organization.
 4. Review stage probabilities and display ordering with Sales leadership.
-5. Configure target periods and amounts under **Sales targets**.
+5. Configure target periods and amounts under **Commercial & Sales → Targets**.
 6. Review Administrator, Sales, Finance and Read Only roles plus each user's organization/data scope. The seeder adds Module 5 permissions to those built-in roles without removing their other permissions.
 7. Run the host Laravel scheduler. It captures forecast snapshots weekly and sends opportunity task reminders every 15 minutes.
 8. Approve the discount/nonstandard-terms workflow and complete user acceptance with business owners before relying on forecasts or commercial approvals.

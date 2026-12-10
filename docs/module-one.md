@@ -2,7 +2,7 @@
 
 Scope follows module 01 in GWO_SEVO_ERP_Module_Feature_Breakdown.docx, with the authorization, audit, validation and operational conventions from the full specification. This is an additive implementation in the existing ERP. No fresh installation, database reset, account migration or credential reseeding is performed.
 
-Open **Administration** from the signed-in navigation. Access requires an active user with the existing **Administrator** role. Every controller action and Livewire health action checks authorization. Settings are global to this ERP installation; CRM records retain their existing organization scope.
+Open **Administration → Settings**. Access requires an active user with the existing **Administrator** role. Every controller action and Livewire health action checks authorization. Settings are global to this ERP installation; CRM records retain their existing organization scope.
 
 ERP forms share field spacing, label, focus, validation and button styling. Related controls align on wider screens and wrap as space becomes limited. Read the field labels and validation messages before saving configuration or reference data.
 
@@ -12,11 +12,11 @@ Workspace pages use a subtle green and warm neutral background behind white card
 | --- | --- |
 | General | Company name, contact details, address, presentation time zone and date format |
 | Branding | Validated private PNG/JPEG/WebP logo, login message, accent colour, shared branded document header/footer, and the same company name and logo on outbound mail (uploaded logo when PNG/JPEG, packaged GWO SEVO mark otherwise) |
-| Preferences | Currency code, financial year starting month, pagination applied to leads and reference data |
-| Modules | CRM enable/disable enforced on all current lead routes and dashboard. Authentication, administration and organization foundations stay enabled. Unimplemented modules cannot be enabled. |
+| Preferences | Currency code, financial year starting month, and page size for lists that use the shared preference |
+| Modules | Enable or disable available optional modules. Administration, identity and organization remain required. |
 | Custom fields | Lead text, number, date and select fields; required/optional validation; labels/options and availability editable; immutable keys/types; disabled values retained |
 | Reference data | Country, region with parent country code, industry and customer category catalogues; create, edit, deactivate |
-| Numbering | Transactional, row-locked lead/customer allocation; configurable prefix, padding and increasing next number; collision checks; existing references unchanged |
+| Numbering | Shared reference sequences with configurable prefix, padding and next number. Changes apply to future references. |
 | Import/export | Reference data only; CSV/XLSX mapping, full validation, preview and explicit commit; transactional updates; CSV/XLSX exports; branded browser print/PDF |
 | Health | Database, private storage, cache, queue connection, scheduler and worker heartbeat; Livewire refresh and queue probe |
 | Maintenance | Staff/guest 503 notice with Retry-After; administrator access and sign-in retained; operational notices |
@@ -28,7 +28,7 @@ New tables: `system_settings`, `module_settings`, `custom_fields`, `reference_va
 
 The existing seeder creates roles, permissions and organization foundations only. It never creates users or resets passwords. Do not run `migrate:fresh` against this installation.
 
-Lead and customer references now use their configured sequences. Ticket, quotation and invoice sequences are reserved for future modules. Currency and financial year settings are available for future finance/reporting consumers; this module does not introduce financial accounting. Identity is delivered in Module 02 (see module-two.md). Organization management is delivered in Module 03 (see module-three.md).
+Lead, customer, support ticket, invoice and supported procurement records use configurable shared sequences. Invoices receive their reference at draft creation. Quotations and contracts generate references in Commercial & Sales. See [Identity and access](module-two.md) and [Organization structure](module-three.md).
 
 ## Import contract
 

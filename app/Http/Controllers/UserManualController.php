@@ -45,6 +45,7 @@ class UserManualController extends Controller
         $topLevelKeys = [
             'module-one-workspace.md',
             'module-two-crm.md',
+            'top-level-module-twelve-marketing-digital-analytics.md',
             'module-three-social-media.md',
             'top-level-module-four-commercial-sales.md',
             'top-level-module-five-customer-experience.md',
@@ -53,9 +54,8 @@ class UserManualController extends Controller
             'top-level-module-eight-procurement-assets.md',
             'top-level-module-nine-finance.md',
             'top-level-module-ten-knowledge-intelligence.md',
-            'top-level-module-eleven-administration.md',
-            'top-level-module-twelve-marketing-digital-analytics.md',
             'top-level-module-thirteen-integration-api-management.md',
+            'top-level-module-eleven-administration.md',
         ];
         $topLevelDocuments = [];
         foreach ($topLevelKeys as $key) {

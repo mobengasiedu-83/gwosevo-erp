@@ -47,7 +47,14 @@ Campaign creation, task updates and budget planning here affect ERP records. The
 5. In **Attribution**, select the cohort and one model. Review the funnel and match deal credit to Finance records in **Finance reconciliation**. Check the coverage before treating a missing value as zero.
 6. In **Executive Dashboard**, review the period and coverage, then open **Targets**, **Alerts**, **AI insights** or **Briefings** for the work your permissions allow. Have a reviewer check a generated narrative and its source figures before distribution.
 
-A successful **Search & SEO** refresh can return zero results for a window or dimension, including a property that has no impressions at all. The ERP stores that window as zero figures instead of reporting an error, so a 0 in the report is a real answer from Google rather than a missing load. If a provider request fails, the previous snapshot stays available. Select the affected property and check its access in **Integration & API Management → Connector settings** if the failure repeats.
+### Search Console refresh results
+
+1. Open **Search & SEO**, select the property you want to refresh, and choose **Load latest settled 28-day figures**. **All properties** refreshes every enabled, connected property in the active organization.
+2. In **Search overview → Connected properties**, check **Window** and **Last load** for the affected property. A completed load can show zero clicks or empty breakdowns. If a report load fails, the last saved figures remain available and the latest error appears below the property table.
+3. On **Sitemaps**, choose **Refresh sitemap list** and check the last read time. “Search Console reported none” means the provider returned an empty list. A read failure appears separately and the previously stored sitemap list is preserved.
+4. To check permissions, open **Integration & API Management → Connector settings → Configure Search Console**, find the property and choose **Verify site access**. Confirm the property is enabled and connected to a Google account that can see the exact property. Retry the affected property after resolving the reported error.
+
+[Search Console connector setup](module-twenty-one.md#google-search-console)
 
 ## Permissions and setup
 

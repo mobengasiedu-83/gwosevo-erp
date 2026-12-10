@@ -17,7 +17,7 @@ Finance appears as a top-level sidebar group with these entries:
 9. Receivables
 10. Reports
 
-Tax Codes and Approval Limits are setup pages linked from the Finance dashboard. Access to each page and operation is permission checked; organization data is scoped to the active organization.
+Tax Codes and Approval Limits are setup pages linked from the Finance dashboard. Access to each page and operation is permission checked. Finance records follow the active organization. Invoice drafts receive their reference from the shared invoice sequence.
 
 ## Workflows
 

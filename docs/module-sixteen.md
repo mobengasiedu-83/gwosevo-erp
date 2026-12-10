@@ -28,7 +28,7 @@ Create a schedule with customer, line description, amount, currency, optional ta
 
 Use **Export invoices CSV** for an organization-scoped list containing invoice totals, payments, credits, outstanding balances and status. Reconciliation marking is manual; the module does not ingest bank files or match statement transactions automatically.
 
-Invoice references use the existing invoice number sequence. Credit notes and expenses use `CRN-` and `EXP-` sequences. Review and adjust those sequences in Administration → System configuration → Numbering before using the module, while preserving references already assigned.
+Invoice drafts get a reference from the shared invoice sequence when created. Credit notes and expenses have their own shared sequences. Administrators maintain future numbering in **Administration → Settings → Numbering**.
 
 ## Scope and production boundary
 
