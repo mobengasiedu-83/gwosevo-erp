@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\GoogleAnalyticsAppSettings;
+use App\Models\GoogleSearchConsoleFact;
 use App\Models\GoogleSearchConsoleSite;
 use App\Models\GoogleSearchConsoleSnapshot;
 use App\Models\Organization;
@@ -101,7 +102,7 @@ class SearchPerformanceTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_load_stores_a_snapshot_when_google_omits_rows_for_an_empty_window(): void
+    public function test_load_stores_a_snapshot_from_the_faked_provider_window(): void
     {
         $manager = $this->userFor($this->organization, 'Analytics Manager', [
             'marketing.view',
@@ -146,14 +147,14 @@ class SearchPerformanceTest extends TestCase
                 return Http::response(['rows' => [['keys' => ['DESKTOP'], 'clicks' => 8, 'impressions' => 160, 'ctr' => 0.05, 'position' => 6.8]]]);
             }
             if ($dimensions === ['country']) {
-                return Http::response(['responseAggregationType' => 'byProperty']);
+                return Http::response(['rows' => [['keys' => ['zaf'], 'clicks' => 11, 'impressions' => 240, 'ctr' => 0.0458, 'position' => 7.0]]]);
             }
 
             $totalsCalls++;
 
             return $totalsCalls === 1
                 ? Http::response(['rows' => [['clicks' => 11, 'impressions' => 240, 'ctr' => 0.0458, 'position' => 7.0]]])
-                : Http::response(['responseAggregationType' => 'byProperty']);
+                : Http::response(['rows' => [['clicks' => 8, 'impressions' => 200, 'ctr' => 0.04, 'position' => 7.6]]]);
         });
 
         $this->actingAsVerified($manager)
@@ -164,12 +165,21 @@ class SearchPerformanceTest extends TestCase
 
         $snapshot = GoogleSearchConsoleSnapshot::query()->where('google_search_console_site_id', $site->id)->firstOrFail();
         $this->assertSame(11, $snapshot->totals['clicks']);
-        $this->assertSame(0, $snapshot->previous_totals['clicks']);
+        $this->assertSame(8, $snapshot->previous_totals['clicks']);
         $this->assertCount(2, $snapshot->daily);
         $this->assertSame('2026-11-30', $snapshot->daily[0]['key']);
         $this->assertSame('2026-12-01', $snapshot->daily[1]['key']);
         $this->assertSame('erp crm', $snapshot->queries[0]['key']);
+        $this->assertSame(
+            'zaf',
+            GoogleSearchConsoleFact::query()
+                ->where('google_search_console_site_id', $site->id)
+                ->where('dimension', 'country')
+                ->firstOrFail()
+                ->dimension_value
+        );
         $this->assertNotNull($site->refresh()->last_checked_at);
+        $this->assertNotNull($site->last_synced_at);
         $this->assertNull($site->last_error);
 
         $this->actingAsVerified($manager)
@@ -221,6 +231,136 @@ class SearchPerformanceTest extends TestCase
             ->assertSessionHasErrors('search');
 
         Http::assertNothingSent();
+    }
+
+    /**
+     * A property with no impressions still answers: Google returns a zero totals row and omits the
+     * `rows` key from every dimension query. That is an empty window, not a broken connection, so the
+     * load stores zero figures instead of failing the whole property.
+     */
+    public function test_load_stores_an_empty_window_as_zero_figures_instead_of_an_error(): void
+    {
+        $manager = $this->userFor($this->organization, 'Analytics Manager', [
+            'marketing.view',
+            'marketing.analytics.view',
+            'marketing.analytics.manage',
+        ]);
+        GoogleAnalyticsAppSettings::create([
+            'id' => 1,
+            'client_id' => 'shared-google-client-id',
+            'client_secret' => 'shared-google-client-secret',
+        ]);
+        $site = $this->site();
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if (str_contains($url, 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'gsc-access-token-test']);
+            }
+            if (str_ends_with($url, '/sites')) {
+                return Http::response(['siteEntry' => [['siteUrl' => 'sc-domain:example.com', 'permissionLevel' => 'siteOwner']]]);
+            }
+            if (str_ends_with($url, '/sitemaps')) {
+                return Http::response(['sitemap' => []]);
+            }
+            if (($request->data()['dimensions'] ?? []) === []) {
+                // Exactly what Search Console answers for a property with no impressions at all.
+                return Http::response([
+                    'rows' => [['clicks' => 0, 'impressions' => 0, 'ctr' => 0, 'position' => 0]],
+                    'responseAggregationType' => 'byProperty',
+                ]);
+            }
+
+            // Dimension queries for an empty window carry no rows key, only the aggregation type.
+            return Http::response(['responseAggregationType' => 'byPage']);
+        });
+
+        $this->actingAsVerified($manager)
+            ->from(route('marketing.search-performance.index'))
+            ->post(route('marketing.search-performance.load'))
+            ->assertRedirect(route('marketing.search-performance.index'))
+            ->assertSessionHas('success');
+
+        $snapshot = GoogleSearchConsoleSnapshot::query()->where('google_search_console_site_id', $site->id)->firstOrFail();
+        $this->assertSame(0, $snapshot->totals['clicks']);
+        $this->assertSame(0, $snapshot->totals['impressions']);
+        $this->assertSame(0, $snapshot->previous_totals['clicks']);
+        $this->assertSame([], $snapshot->daily);
+        $this->assertSame([], $snapshot->queries);
+        $this->assertSame([], $snapshot->pages);
+        $this->assertNotNull($site->refresh()->last_checked_at);
+        $this->assertNotNull($site->last_synced_at);
+        $this->assertNull($site->last_error);
+
+        $this->actingAsVerified($manager)
+            ->get(route('marketing.search-performance.index', ['site' => $site->id]))
+            ->assertOk()
+            ->assertDontSee('read failed');
+    }
+
+    /** A rejected read is still a failure: the property keeps the reason and no snapshot is invented. */
+    public function test_a_rejected_read_is_recorded_against_the_property(): void
+    {
+        $manager = $this->userFor($this->organization, 'Analytics Manager', [
+            'marketing.view',
+            'marketing.analytics.view',
+            'marketing.analytics.manage',
+        ]);
+        GoogleAnalyticsAppSettings::create([
+            'id' => 1,
+            'client_id' => 'shared-google-client-id',
+            'client_secret' => 'shared-google-client-secret',
+        ]);
+        $site = $this->site();
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'gsc-access-token-test']),
+            'https://www.googleapis.com/webmasters/v3/sites' => Http::response(['siteEntry' => [['siteUrl' => 'sc-domain:example.com', 'permissionLevel' => 'siteOwner']]]),
+            'https://www.googleapis.com/webmasters/v3/sites/*/searchAnalytics/query' => Http::response([
+                'error' => ['code' => 403, 'message' => 'User does not have sufficient permission for site'],
+            ], 403),
+        ]);
+
+        $this->actingAsVerified($manager)
+            ->from(route('marketing.search-performance.index'))
+            ->post(route('marketing.search-performance.load'))
+            ->assertRedirect(route('marketing.search-performance.index'))
+            ->assertSessionHas('warning', fn ($message) => str_contains((string) $message, 'HTTP 403'));
+
+        $this->assertSame(0, GoogleSearchConsoleSnapshot::query()->where('google_search_console_site_id', $site->id)->count());
+        $site->refresh();
+        $this->assertStringContainsString('HTTP 403', (string) $site->last_error);
+        $this->assertStringContainsString('sufficient permission', (string) $site->last_error);
+    }
+
+    /** A body whose `rows` is not a list is unreadable, so it stays a failure rather than becoming zeros. */
+    public function test_a_malformed_row_list_is_still_a_failed_read(): void
+    {
+        $manager = $this->userFor($this->organization, 'Analytics Manager', [
+            'marketing.view',
+            'marketing.analytics.view',
+            'marketing.analytics.manage',
+        ]);
+        GoogleAnalyticsAppSettings::create([
+            'id' => 1,
+            'client_id' => 'shared-google-client-id',
+            'client_secret' => 'shared-google-client-secret',
+        ]);
+        $site = $this->site();
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'gsc-access-token-test']),
+            'https://www.googleapis.com/webmasters/v3/sites' => Http::response(['siteEntry' => [['siteUrl' => 'sc-domain:example.com', 'permissionLevel' => 'siteOwner']]]),
+            'https://www.googleapis.com/webmasters/v3/sites/*/searchAnalytics/query' => Http::response(['rows' => 'not-a-list']),
+        ]);
+
+        $this->actingAsVerified($manager)
+            ->from(route('marketing.search-performance.index'))
+            ->post(route('marketing.search-performance.load'))
+            ->assertSessionHas('warning', fn ($message) => str_contains((string) $message, 'search performance read failed'));
+
+        $this->assertSame(0, GoogleSearchConsoleSnapshot::query()->where('google_search_console_site_id', $site->id)->count());
+        $this->assertSame('Google Search Console search performance read failed.', $site->refresh()->last_error);
     }
 
     private function site(bool $active = true): GoogleSearchConsoleSite

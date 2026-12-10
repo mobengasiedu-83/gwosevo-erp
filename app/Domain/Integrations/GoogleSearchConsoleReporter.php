@@ -279,6 +279,11 @@ class GoogleSearchConsoleReporter
      * property is a stored, validated identifier, so nothing else from the operator reaches the
      * provider URL.
      *
+     * An empty window is a valid answer, not a failure. Search Console omits the `rows` key entirely
+     * when nothing qualified (a property with no impressions answers `{"responseAggregationType":
+     * "byPage"}`), and it answers a zero row when the window has no impressions at all. Both come back
+     * as an empty list here so the caller stores zero figures instead of reporting a broken connection.
+     *
      * @param  list<string>  $dimensions
      * @return list<array<string, mixed>>
      */
@@ -313,25 +318,35 @@ class GoogleSearchConsoleReporter
             ->post(self::API_BASE.'/sites/'.rawurlencode((string) $site->site_url).'/searchAnalytics/query', $payload);
 
         if (! $response->successful()) {
-            throw new ProviderRequestException('Google Search Console', 'search performance read', $response->status());
+            throw new ProviderRequestException('Google Search Console', 'search performance read', $response->status(), null, null, $this->providerMessage($response->json('error.message')));
         }
 
-        $rows = $response->json('rows');
-        // Google can omit the rows key when a query returns no results.
-        if ($rows === null) {
-            $result = $response->object();
-            if ($result instanceof \stdClass
-                && ! property_exists($result, 'rows')
-                && ((array) $result === [] || in_array($result->responseAggregationType ?? null, ['auto', 'byPage', 'byProperty'], true))
-                && ! property_exists($result, 'error')) {
-                return [];
-            }
+        $payload = $response->json();
+        if (! is_array($payload)) {
+            throw new ProviderRequestException('Google Search Console', 'search performance read');
         }
+        // A success code carrying an error document is still a failed read.
+        if (is_array($payload['error'] ?? null)) {
+            throw new ProviderRequestException('Google Search Console', 'search performance read', $response->status(), null, null, $this->providerMessage($payload['error']['message'] ?? null));
+        }
+
+        // A missing `rows` key is how the provider says "nothing qualified for this window".
+        $rows = $payload['rows'] ?? [];
         if (! is_array($rows)) {
             throw new ProviderRequestException('Google Search Console', 'search performance read');
         }
 
         return array_values(array_filter($rows, fn ($row) => is_array($row)));
+    }
+
+    /** Google's own explanation for a rejected request, trimmed to a safe length for a screen. */
+    private function providerMessage(mixed $message): ?string
+    {
+        if (! is_string($message) || trim($message) === '') {
+            return null;
+        }
+
+        return mb_substr(trim(preg_replace('/\s+/', ' ', $message)), 0, 120);
     }
 
     /** @return array{clicks: int, impressions: int, ctr: float, position: float} */

@@ -11,9 +11,13 @@ class ProviderRequestException extends RuntimeException
         public readonly string $operation,
         public readonly ?int $httpStatus = null,
         public readonly ?int $retryAfter = null,
-        public readonly ?string $errorCode = null
+        public readonly ?string $errorCode = null,
+        public readonly ?string $detail = null
     ) {
-        parent::__construct($provider.' '.$operation.' failed'.($httpStatus ? ' with HTTP '.$httpStatus.'.' : '.'));
+        parent::__construct(
+            $provider.' '.$operation.' failed'.($httpStatus ? ' with HTTP '.$httpStatus.'.' : '.')
+            .($detail ? ' '.$detail : '')
+        );
     }
 
     /** A 429 or a transient 5xx is worth retrying; a 400/403 needs an operator. */

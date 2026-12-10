@@ -47,7 +47,7 @@ Campaign creation, task updates and budget planning here affect ERP records. The
 5. In **Attribution**, select the cohort and one model. Review the funnel and match deal credit to Finance records in **Finance reconciliation**. Check the coverage before treating a missing value as zero.
 6. In **Executive Dashboard**, review the period and coverage, then open **Targets**, **Alerts**, **AI insights** or **Briefings** for the work your permissions allow. Have a reviewer check a generated narrative and its source figures before distribution.
 
-A successful **Search & SEO** refresh can return zero results for a window or dimension. The ERP saves the report and shows the figures Google returned for the other windows and dimensions. If a provider request fails, the previous snapshot stays available. Select the affected property and check its access in **Integration & API Management → Connector settings** if the failure repeats.
+A successful **Search & SEO** refresh can return zero results for a window or dimension, including a property that has no impressions at all. The ERP stores that window as zero figures instead of reporting an error, so a 0 in the report is a real answer from Google rather than a missing load. If a provider request fails, the previous snapshot stays available. Select the affected property and check its access in **Integration & API Management → Connector settings** if the failure repeats.
 
 ## Permissions and setup
 
