@@ -46,6 +46,9 @@
         <p class="muted">Read-only Google Analytics 4 reporting for this organization's mapped properties. The ERP asks Google for aggregate totals and breakdowns of the period you choose, stores what Google answered, and renders those stored figures. It never sends ERP data to Google Analytics, never asks for visitor-level identifiers, and keeps nothing that identifies an individual visitor.</p>
     </div>
     <div class="page-actions">
+        @if(config('erp.features.marketing_analytics_automation', true))
+        <a class="button secondary" href="{{ route('marketing.analytics.reports.index') }}">Reports &amp; sync health</a>
+        @endif
         @if($board)
         <a class="button secondary" href="{{ $exportUrl }}">Export {{ $board['label'] }} (CSV)</a>
         @endif

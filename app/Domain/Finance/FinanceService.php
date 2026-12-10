@@ -16,7 +16,8 @@ class FinanceService
                 'organization_id'=>$organizationId,'reference'=>$reference,'customer_name'=>$data['customer_name'],'customer_email'=>$data['customer_email']??null,
                 'currency'=>$data['currency']??'GHS','invoice_date'=>$data['invoice_date']??today()->toDateString(),'due_date'=>$data['due_date'],
                 'status'=>$status,'notes'=>$data['notes']??null,'service_name'=>$data['service_name']??null,'department_name'=>$data['department_name']??null,
-                'project_id'=>$data['project_id']??null,'created_by'=>$userId,'created_at'=>now(),'updated_at'=>now(),
+                'project_id'=>$data['project_id']??null,'opportunity_id'=>$data['opportunity_id']??null,
+                'created_by'=>$userId,'created_at'=>now(),'updated_at'=>now(),
             ]);
             $subtotal=0.0;$taxTotal=0.0;$total=0.0;
             foreach($lines as $line){

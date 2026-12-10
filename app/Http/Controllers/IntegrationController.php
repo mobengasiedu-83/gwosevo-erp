@@ -14,14 +14,16 @@ use App\Domain\Integrations\HubSpotContactImporter;
 use App\Domain\Integrations\MarketingPlatformCatalog;
 use App\Domain\Integrations\MarketingPlatformReporter;
 use App\Domain\Integrations\ProviderRequestException;
+use App\Domain\Integrations\RefreshTokenService;
 use App\Domain\Social\ProviderLeadCapture;
 use App\Models\CalendarSyncAppSetting;
 use App\Models\CalendarSyncConnection;
+use App\Models\CustomField;
 use App\Models\FacebookLeadPage;
 use App\Models\FacebookLeadSettings;
+use App\Models\GoogleAdsLeadSettings;
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleAnalyticsConnection;
-use App\Models\GoogleAdsLeadSettings;
 use App\Models\GoogleSearchConsoleSite;
 use App\Models\HubSpotAppSettings;
 use App\Models\HubSpotConnection;
@@ -33,6 +35,7 @@ use App\Models\PbxConnection;
 use App\Models\SnapchatLeadSettings;
 use App\Models\User;
 use App\Models\WhatsAppBusinessNumber;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +49,9 @@ use Throwable;
 class IntegrationController extends Controller
 {
     private const PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom'];
+
     private const HEALTH_PROVIDERS = ['vitalpbx', 'txtconnect', 'microsoft365', 'qdrant', 'ussd', 'custom', 'facebook_lead_ads'];
+
     private const API_ABILITIES = ['profile:read', 'leads:create', 'tickets:create', 'tickets:reply'];
 
     /**
@@ -177,9 +182,12 @@ class IntegrationController extends Controller
             'credential_source' => ['required', Rule::in(['environment', 'module_profile', 'external_manager'])],
             'owner_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('status', 'active')],
         ]);
-        if (! empty($data['owner_id'])) abort_unless(User::findOrFail($data['owner_id'])->canAccessOrganization($org), 422, 'The integration owner must belong to this organization.');
+        if (! empty($data['owner_id'])) {
+            abort_unless(User::findOrFail($data['owner_id'])->canAccessOrganization($org), 422, 'The integration owner must belong to this organization.');
+        }
         DB::table('integration_registry')->insert([...$data, 'organization_id' => $org, 'status' => 'active', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
         Log::channel('integrations')->info('Integration registry entry created.', ['organization_id' => $org, 'provider' => $data['provider'], 'name' => $data['name'], 'actor_id' => $request->user()->id]);
+
         return back()->with('success', 'Integration registry entry created. Secrets are not stored in this registry; maintain them in the listed environment or provider profile.');
     }
 
@@ -191,6 +199,7 @@ class IntegrationController extends Controller
         $next = $record->status === 'active' ? 'inactive' : 'active';
         DB::table('integration_registry')->where('id', $registry)->update(['status' => $next, 'updated_at' => now()]);
         Log::channel('integrations')->info('Integration registry entry status changed.', ['organization_id' => $record->organization_id, 'provider' => $record->provider, 'registry_id' => $registry, 'status' => $next, 'actor_id' => $request->user()->id]);
+
         return back()->with('success', 'Registry entry marked '.$next.'. This does not change provider runtime configuration.');
     }
 
@@ -212,7 +221,7 @@ class IntegrationController extends Controller
         } else {
             $this->authorizeCategory($request, $config['category']);
 
-            /** @var \Illuminate\Database\Eloquent\Model $connection */
+            /** @var Model $connection */
             $connection = $config['model']::query()
                 ->where('organization_id', $request->user()->active_organization_id)
                 ->findOrFail($connectionId);
@@ -248,6 +257,7 @@ class IntegrationController extends Controller
         $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'abilities' => ['required', 'array', 'min:1'], 'abilities.*' => ['required', Rule::in(self::API_ABILITIES)], 'expires_days' => ['required', 'integer', 'min:1', 'max:365']]);
         $token = $request->user()->createToken($data['name'], array_values(array_unique($data['abilities'])), now()->addDays($data['expires_days']));
         Log::channel('integrations')->notice('Scoped API token created.', ['user_id' => $request->user()->id, 'token_id' => $token->accessToken->id, 'abilities' => $token->accessToken->abilities, 'expires_at' => $token->accessToken->expires_at]);
+
         return redirect()->route('integrations.sections', ['section' => 'api-tokens'])
             ->with('new_api_token', $token->plainTextToken)
             ->with('success', 'API token created. Copy it now; it is shown only once.');
@@ -259,6 +269,7 @@ class IntegrationController extends Controller
         $accessToken = $request->user()->tokens()->whereKey($token)->firstOrFail();
         $accessToken->delete();
         Log::channel('integrations')->notice('Scoped API token revoked.', ['user_id' => $request->user()->id, 'token_id' => $token]);
+
         return back()->with('success', 'Your API token was revoked.');
     }
 
@@ -403,7 +414,18 @@ class IntegrationController extends Controller
         if (! is_string($refreshToken) || $refreshToken === '') {
             return back()->withErrors(['google_analytics' => 'Google did not return a refresh token. Reconnect and approve offline access.']);
         }
-        $connection->forceFill(['refresh_token' => $refreshToken, 'connected_at' => now()])->save();
+        $connection->forceFill([
+            'refresh_token' => $refreshToken,
+            'connected_at' => now(),
+            'token_state' => 'ok',
+            'token_checked_at' => now(),
+            'sync_paused_at' => null,
+            'validation_status' => 'unverified',
+            'validation_message' => null,
+            'last_error' => null,
+        ])->save();
+        // A reconnected property gets a fresh access token on its next read instead of a cached one.
+        app(RefreshTokenService::class)->forget((int) $connection->id);
         Log::channel('integrations')->notice('Google Analytics property connected.', ['organization_id' => $connection->organization_id, 'actor_id' => $request->user()->id]);
 
         return to_route('integrations.sections', ['section' => 'connectors'])->with('success', 'Google Analytics connected for this organization.');
@@ -1059,7 +1081,7 @@ class IntegrationController extends Controller
         $data = $request->validate(['restart' => ['nullable', 'boolean']]);
         abort_unless($connection->is_active, 422, 'This HubSpot connection is disabled. Enable it in Integration & API Management before importing contacts.');
         abort_unless(filled($connection->refresh_token), 422, 'Connect HubSpot before importing contacts.');
-        if (\App\Models\CustomField::query()->where('record_type', 'lead')->where('is_active', true)->where('is_required', true)->exists()) {
+        if (CustomField::query()->where('record_type', 'lead')->where('is_active', true)->where('is_required', true)->exists()) {
             return back()->withErrors(['hubspot_import' => 'HubSpot import does not map required custom CRM lead fields. Configure those fields before importing.']);
         }
 
@@ -1105,6 +1127,7 @@ class IntegrationController extends Controller
         $latency = (int) round((microtime(true) - $started) * 1000);
         DB::table('integration_health_logs')->insert(['organization_id' => $org, 'registry_id' => $registry?->id, 'provider' => $data['provider'], 'correlation_id' => $correlationId, 'outcome' => $outcome, 'http_status' => $httpStatus, 'latency_ms' => $latency, 'summary' => $summary, 'checked_by' => $request->user()->id, 'checked_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         Log::channel('integrations')->info('Integration health probe completed.', ['provider' => $data['provider'], 'organization_id' => $org, 'correlation_id' => $correlationId, 'outcome' => $outcome, 'http_status' => $httpStatus, 'latency_ms' => $latency]);
+
         return back()->with($outcome === 'available' ? 'success' : 'warning', $summary.' Correlation ID: '.$correlationId);
     }
 
@@ -1144,35 +1167,56 @@ class IntegrationController extends Controller
             $tenant = config('vitalpbx.tenant');
             if ($pbxProfileId) {
                 $profile = PbxConnection::where('organization_id', $org)->whereKey($pbxProfileId)->where('driver', 'vitalpbx')->firstOrFail();
-                $base = $profile->base_url; $key = $profile->api_token; $tenant = $profile->settings['tenant'] ?? $tenant;
+                $base = $profile->base_url;
+                $key = $profile->api_token;
+                $tenant = $profile->settings['tenant'] ?? $tenant;
             }
-            if (! $base || ! $key || parse_url($base, PHP_URL_SCHEME) !== 'https') return ['configuration_missing', 'Set a valid HTTPS VitalPBX endpoint and API key in .env or select a configured PBX profile.', null];
+            if (! $base || ! $key || parse_url($base, PHP_URL_SCHEME) !== 'https') {
+                return ['configuration_missing', 'Set a valid HTTPS VitalPBX endpoint and API key in .env or select a configured PBX profile.', null];
+            }
             $http = Http::acceptJson()->withHeader('app-key', $key)->connectTimeout(5)->timeout((int) config('vitalpbx.timeout'));
-            if ($tenant) $http = $http->withHeader('tenant', $tenant);
+            if ($tenant) {
+                $http = $http->withHeader('tenant', $tenant);
+            }
             $response = $http->withOptions(['allow_redirects' => false])->get(rtrim($base, '/').'/api/v2/tenants');
+
             return $response->successful() ? ['available', 'VitalPBX API responded successfully over HTTPS.', $response->status()] : ['unavailable', 'VitalPBX returned HTTP '.$response->status().'. Check the API key, tenant and access rules.', $response->status()];
         }
         if ($provider === 'txtconnect') {
             $base = (string) config('services.txtconnect.base_url');
-            if (! filled(config('services.txtconnect.key')) || ! filled(config('services.txtconnect.sender')) || parse_url($base, PHP_URL_SCHEME) !== 'https') return ['configuration_missing', 'TXTConnect HTTPS endpoint, API key and approved sender are not all configured.', null];
+            if (! filled(config('services.txtconnect.key')) || ! filled(config('services.txtconnect.sender')) || parse_url($base, PHP_URL_SCHEME) !== 'https') {
+                return ['configuration_missing', 'TXTConnect HTTPS endpoint, API key and approved sender are not all configured.', null];
+            }
             $response = Http::acceptJson()->connectTimeout(5)->timeout((int) config('services.txtconnect.timeout'))->withOptions(['allow_redirects' => false])->get(rtrim($base, '/'));
+
             return $response->status() < 500 ? ['available', 'TXTConnect endpoint is reachable. The provider credentials and sender are not validated by this non-sending probe.', $response->status()] : ['unavailable', 'TXTConnect endpoint returned HTTP '.$response->status().'.', $response->status()];
         }
         if ($provider === 'microsoft365') {
-            if (! $entra->ready()) return ['configuration_missing', 'Microsoft Entra is disabled or its tenant, application, secret or callback configuration is incomplete.', null];
+            if (! $entra->ready()) {
+                return ['configuration_missing', 'Microsoft Entra is disabled or its tenant, application, secret or callback configuration is incomplete.', null];
+            }
             $tenant = config('identity.entra.tenant_id');
             $response = Http::acceptJson()->connectTimeout(5)->timeout(10)->withOptions(['allow_redirects' => false])->get('https://login.microsoftonline.com/'.$tenant.'/v2.0/.well-known/openid-configuration');
+
             return $response->successful() ? ['available', 'Microsoft identity discovery endpoint is reachable. This check does not perform sign-in or Graph access.', $response->status()] : ['unavailable', 'Microsoft identity discovery returned HTTP '.$response->status().'.', $response->status()];
         }
         if ($provider === 'qdrant') {
             $base = (string) config('knowledge.qdrant_url');
-            if (! config('knowledge.semantic_enabled') || ! $base || parse_url($base, PHP_URL_SCHEME) !== 'https') return ['configuration_missing', 'Semantic search is disabled or the Qdrant HTTPS URL is not configured.', null];
+            if (! config('knowledge.semantic_enabled') || ! $base || parse_url($base, PHP_URL_SCHEME) !== 'https') {
+                return ['configuration_missing', 'Semantic search is disabled or the Qdrant HTTPS URL is not configured.', null];
+            }
             $http = Http::acceptJson()->connectTimeout(5)->timeout(10);
-            if (filled(config('knowledge.qdrant_api_key'))) $http = $http->withHeader('api-key', config('knowledge.qdrant_api_key'));
+            if (filled(config('knowledge.qdrant_api_key'))) {
+                $http = $http->withHeader('api-key', config('knowledge.qdrant_api_key'));
+            }
             $response = $http->withOptions(['allow_redirects' => false])->get(rtrim($base, '/').'/collections');
+
             return $response->successful() ? ['available', 'Qdrant responded to an authenticated collections request.', $response->status()] : ['unavailable', 'Qdrant returned HTTP '.$response->status().'. Check the endpoint and key.', $response->status()];
         }
-        if ($provider === 'ussd') return ['configuration_missing', 'USSD Manager is a separately operated service. Register its approved HTTPS endpoint and check it through its own operator tools.', null];
+        if ($provider === 'ussd') {
+            return ['configuration_missing', 'USSD Manager is a separately operated service. Register its approved HTTPS endpoint and check it through its own operator tools.', null];
+        }
+
         return ['configuration_missing', 'Custom endpoints are recorded in the registry but are not contacted by this health check.', null];
     }
 
@@ -1220,8 +1264,7 @@ class IntegrationController extends Controller
         int $org,
         ?MicrosoftGraphAppSetting $microsoftGraphAppSettings,
         bool $legacyGraphConfigured
-    ): array
-    {
+    ): array {
         $pbx = PbxConnection::where('organization_id', $org)->where('driver', 'vitalpbx')->count();
         $facebookSettings = FacebookLeadSettings::query()->find(1);
         $facebookPageRows = FacebookLeadPage::query()->where('organization_id', $org)->get(['id', 'is_active']);
@@ -1281,7 +1324,7 @@ class IntegrationController extends Controller
             ['category' => 'lead_capture', 'key' => 'linkedin_lead_gen', 'name' => 'LinkedIn Lead Gen Forms', 'configured' => (bool) (filled($linkedinAppSettings?->app_secret) && $linkedinActive->contains(fn ($connection) => filled($connection->access_token) && filled($connection->subscription_id))), 'source' => 'Integration & API Management · encrypted app secret and organization account tokens', 'note' => $linkedinActive->count().' active sponsored account connection(s)'.($linkedinDisabledCount ? ' · '.$linkedinDisabledCount.' disabled' : '').'.'],
             ['category' => 'lead_capture', 'key' => 'snapchat_lead_ads', 'name' => 'Snapchat Lead Ads', 'configured' => $snapchatActive->contains(fn ($connection) => filled($connection->integration_id) && filled($connection->webhook_secret)), 'source' => 'Integration & API Management · encrypted organization account credentials', 'note' => $snapchatActive->count().' active form connection(s)'.($snapchatDisabledCount ? ' · '.$snapchatDisabledCount.' disabled' : '').'.'],
             ['category' => 'analytics', 'key' => 'google_analytics', 'name' => 'Google Analytics 4', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleAnalyticsActive->contains(fn ($connection) => filled($connection->refresh_token))), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $googleAnalyticsActive->count().' active GA4 property connection(s)'.($googleAnalyticsDisabledCount ? ' · '.$googleAnalyticsDisabledCount.' disabled' : '').' · read-only reports for the last 28 complete days.'],
-            ['category' => 'analytics', 'key' => 'google_search_console', 'name' => 'Google Search Console', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleSearchConsoleActive->contains(fn ($site) => filled($site->refresh_token))), 'source' => 'Integrations · shared encrypted Google OAuth application', 'note' => $googleSearchConsoleActive->count().' active Search Console property connection(s)'.($googleSearchConsoleDisabledCount ? ' · '.$googleSearchConsoleDisabledCount.' disabled' : '').' · read-only site access verification with the webmasters.readonly scope.'],
+            ['category' => 'analytics', 'key' => 'google_search_console', 'name' => 'Google Search Console', 'configured' => (bool) (filled($googleAnalyticsAppSettings?->client_id) && filled($googleAnalyticsAppSettings?->client_secret) && $googleSearchConsoleActive->contains(fn ($site) => filled($site->refresh_token))), 'source' => 'Integrations · shared encrypted Google OAuth application', 'note' => $googleSearchConsoleActive->count().' active Search Console property connection(s)'.($googleSearchConsoleDisabledCount ? ' · '.$googleSearchConsoleDisabledCount.' disabled' : '').' · read-only search performance, sitemap listing and on-demand URL inspection with the webmasters.readonly scope.'],
             ['category' => 'crm_import', 'key' => 'hubspot', 'name' => 'HubSpot CRM', 'configured' => (bool) (filled($hubSpotAppSettings?->client_id) && filled($hubSpotAppSettings?->client_secret) && $hubSpotActive->isNotEmpty()), 'source' => 'Integrations · encrypted OAuth credentials', 'note' => $hubSpotActive->count().' active HubSpot account connection(s)'.($hubSpotDisabledCount ? ' · '.$hubSpotDisabledCount.' disabled' : '').' · manual, read-only contact import into ERP leads.'],
             ['category' => 'platform_api', 'key' => 'google_calendar', 'name' => 'Google Calendar', 'configured' => (bool) (filled($googleCalendarApp?->client_id) && filled($googleCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $googleCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],
             ['category' => 'platform_api', 'key' => 'microsoft_calendar', 'name' => 'Outlook Calendar', 'configured' => (bool) (filled($microsoftCalendarApp?->client_id) && filled($microsoftCalendarApp?->client_secret)), 'source' => 'Integration & API Management · encrypted OAuth application', 'note' => $microsoftCalendarConnections.' user connection(s) for this organization. User-authorized two-way personal event sync and one-way task/approval deadlines.'],

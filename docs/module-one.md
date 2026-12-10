@@ -11,7 +11,7 @@ Workspace pages use a subtle green and warm neutral background behind white card
 | Area | Implemented behavior |
 | --- | --- |
 | General | Company name, contact details, address, presentation time zone and date format |
-| Branding | Validated private PNG/JPEG/WebP logo, login message, accent colour, shared branded document header/footer |
+| Branding | Validated private PNG/JPEG/WebP logo, login message, accent colour, shared branded document header/footer, and the same company name and logo on outbound mail (uploaded logo when PNG/JPEG, packaged GWO SEVO mark otherwise) |
 | Preferences | Currency code, financial year starting month, pagination applied to leads and reference data |
 | Modules | CRM enable/disable enforced on all current lead routes and dashboard. Authentication, administration and organization foundations stay enabled. Unimplemented modules cannot be enabled. |
 | Custom fields | Lead text, number, date and select fields; required/optional validation; labels/options and availability editable; immutable keys/types; disabled values retained |

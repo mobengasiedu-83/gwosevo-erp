@@ -113,7 +113,10 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        // The product identity rather than the framework placeholder, so a mail
+        // client never shows "Laravel" as the sender. Set MAIL_FROM_NAME to
+        // override it, for example with the company's trading name.
+        'name' => env('MAIL_FROM_NAME', 'GWO SEVO ERP'),
     ],
 
 ];

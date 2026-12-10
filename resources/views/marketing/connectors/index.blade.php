@@ -3,7 +3,7 @@
     <div>
         <p class="eyebrow">Marketing &amp; Digital Analytics / Module 10</p>
         <h1>Connector reporting</h1>
-        <p class="muted">One reporting home for every measurement connector. Each read-only access check stores the figures it returned, so this dashboard can show the latest reading, the change since the previous one, and a trend line without contacting a provider while you read. Google Analytics keeps its own <a href="{{ route('marketing.analytics.index') }}">website and app analytics</a> screen, Search Console keeps <a href="{{ route('marketing.search-performance.index') }}">search performance</a>, and the lead-capture connectors report the leads they delivered into the CRM.</p>
+        <p class="muted">One reporting home for every measurement connector. Each read-only access check stores the figures it returned, so this dashboard can show the latest reading, the change since the previous one, and a trend line without contacting a provider while you read. Google Analytics keeps its own <a href="{{ route('marketing.analytics.index') }}">website and app analytics</a> screen, Search Console keeps <a href="{{ route('marketing.search.index') }}">search performance and SEO</a>, and the lead-capture connectors report the leads they delivered into the CRM.</p>
     </div>
     <a class="button secondary" href="{{ route('marketing.insights.index') }}">Grouped connector insights</a>
 </div>
@@ -50,7 +50,7 @@
             <span>Google Search Console</span>
             <strong>{{ $analytics['gsc']['active'] }}<small class="muted"> / {{ $analytics['gsc']['configured'] }} active</small></strong>
             <p class="analytics-kpi-compare">Settled clicks, impressions, CTR, average position, top queries and pages.</p>
-            <a class="button secondary" href="{{ route('marketing.search-performance.index') }}">Open search performance</a>
+            <a class="button secondary" href="{{ route('marketing.search.index') }}">Open search performance</a>
         </article>
     </div>
 </section>

@@ -26,7 +26,7 @@ These are generic approval records. They do not change finance, leave, procureme
 
 ## Notifications and delivery channels
 
-Each user configures **In-app**, **Email** and **SMS** separately for approval requests, decisions, reminders and system alerts. In-app is enabled by default; email and SMS are off. Email uses the app's configured Laravel mail transport. SMS requires an employee work phone, active TXTConnect settings, enabled SMS module and active opt-in consent. SMS sends use the `sms` queue and are also logged in `storage/logs/sms.log`.
+Each user configures **In-app**, **Email** and **SMS** separately for approval requests, decisions, reminders and system alerts. In-app is enabled by default; email and SMS are off. Email uses the app's configured Laravel mail transport, and every message is sent with the workspace identity — the company logo in the header and the company name in the closing line and footer — rather than framework branding. SMS requires an employee work phone, active TXTConnect settings, enabled SMS module and active opt-in consent. SMS sends use the `sms` queue and are also logged in `storage/logs/sms.log`.
 
 Workflow requests generate in-app alerts for the next approvers. Email and SMS are sent only if each recipient opted into those channels for the event. Save a template for the relevant event and channel to customize its message. Supported placeholders are `{user_name}`, `{event_title}` and `{approval_url}`.
 

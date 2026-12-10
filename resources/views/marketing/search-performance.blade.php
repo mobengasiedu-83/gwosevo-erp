@@ -3,10 +3,10 @@
     <div>
         <p class="eyebrow">Marketing &amp; Digital Analytics / Module 10</p>
         <h1>Search performance</h1>
-        <p class="muted">Read-only Google Search Console figures for this organization's verified properties. The ERP asks Google for aggregate totals, daily counts, and the top queries and pages of one settled window. It never submits a sitemap, never requests indexing, never inspects a URL, and stores nothing that identifies a person searching.</p>
+        <p class="muted">Read-only Google Search Console figures for this organization's verified properties. The ERP stores the provider's own aggregate totals, the daily series and one figure per grain — date, query, page, device and country — for one settled window and the window before it, then shows them without contacting Google while you read. Sitemaps are listed read-only and a URL is inspected only when you ask. Nothing is submitted, no indexing is requested, and nothing that identifies a person searching is stored.</p>
     </div>
     @if($canManage && $activeSites->isNotEmpty())
-    <form method="POST" action="{{ route('marketing.search-performance.load') }}">@csrf
+    <form method="POST" action="{{ route('marketing.search.sync') }}">@csrf
         @if($selected)<input type="hidden" name="site" value="{{ $selected->id }}">@endif
         <button class="workspace-action workspace-action--primary">Load latest settled 28-day figures</button>
     </form>
@@ -35,13 +35,30 @@
 
 @if($activeSites->count() > 1)
 <nav class="admin-tabs" aria-label="Search Console properties">
-    <a href="{{ route('marketing.search-performance.index') }}" @if($selected === null) aria-current="page" @endif><x-ui.icon name="grid" /><span>All properties</span></a>
+    <a href="{{ route('marketing.search.index', ['report' => $report]) }}" @if($selected === null) aria-current="page" @endif><x-ui.icon name="grid" /><span>All properties</span></a>
     @foreach($activeSites as $site)
-    <a href="{{ route('marketing.search-performance.index', ['site' => $site->id]) }}" @if($selected?->id === $site->id) aria-current="page" @endif><x-ui.icon name="chart" /><span>{{ $site->product_name ?: $site->site_url }}</span></a>
+    <a href="{{ route('marketing.search.index', ['site' => $site->id, 'report' => $report]) }}" @if($selected?->id === $site->id) aria-current="page" @endif><x-ui.icon name="chart" /><span>{{ $site->product_name ?: $site->site_url }}</span></a>
     @endforeach
 </nav>
 @endif
 
+<nav class="admin-tabs" aria-label="Search Console reports" data-seo-reports>
+    @foreach(['overview' => 'Search overview', 'queries' => 'Queries', 'pages' => 'Pages', 'devices' => 'Devices', 'countries' => 'Countries', 'sitemaps' => 'Sitemaps', 'inspection' => 'URL inspection'] as $key => $label)
+        @continue(! in_array($key, $reports, true))
+        <a href="{{ route('marketing.search.index', array_filter(['site' => $selected?->id, 'report' => $key])) }}" @if($report === $key) aria-current="page" @endif><span>{{ $label }}</span></a>
+    @endforeach
+</nav>
+
+@if(in_array($report, ['sitemaps', 'inspection'], true) && $selected === null)
+<section class="card">
+    <div class="empty-state is-wide">
+        <h3>Choose one property</h3>
+        <p>Sitemaps and URL inspections belong to a single verified property, so choose one in the property tabs above.</p>
+    </div>
+</section>
+@endif
+
+@if($report === 'overview')
 <section class="analytics-kpi-grid" data-reveal>
     @foreach($summary['tiles'] as $tile)
     <article class="analytics-kpi">
@@ -71,11 +88,55 @@
         </div>
     </div>
     @if($summary['reporting'] === 0)
-    <p class="notice">No figures are stored yet. @if($canManage)Use “Load latest settled 28-day figures” above to request the first read-only window.@else Ask a user with the Analytics &amp; Reporting manage permission to load the first window.@endif Search Console itself lags by roughly two days, so the window ends three days ago.</p>
+    <p class="notice">No figures are stored yet. @if($canManage)Use “Load latest settled 28-day figures” above to request the first read-only window.@else Ask a user with the SEO mapping permission to load the first window.@endif Search Console itself lags by roughly two days, so the window ends three days ago.</p>
     @else
-    <p class="muted">Totals are the provider's own aggregate figures for the whole window; low-volume searches may be withheld by Google, so the daily rows can add up to slightly less than the totals. Average CTR and average position are weighted by impressions across the properties in scope.</p>
+    <p class="muted">Totals are the provider's own aggregate figures for the whole window; low-volume searches may be withheld by Google, so the daily rows can add up to slightly less than the totals. Average CTR and average position are weighted by impressions across the properties in scope. Clicks here are organic search clicks from Search Console — they are not GA4 sessions and the two figures are not interchangeable.</p>
+    @endif
+    @php
+        $latestSnapshot = $selected ? $snapshots->get($selected->id) : $snapshots->first();
+        $latestIncomplete = is_array($latestSnapshot?->incomplete) ? $latestSnapshot->incomplete : [];
+        $latestCoverage = is_array($latestSnapshot?->coverage) ? $latestSnapshot->coverage : [];
+    @endphp
+    @if($latestCoverage !== [])
+    <p class="muted">
+        Source coverage {{ $latestCoverage['from'] ?? '—' }} to {{ $latestCoverage['to'] ?? '—' }} (search type {{ $latestCoverage['search_type'] ?? $searchType }})
+        @if(filled($latestCoverage['timezone'] ?? null)) · property timezone {{ $latestCoverage['timezone'] }} @endif
+        · read {{ $latestSnapshot?->captured_at?->format('Y-m-d H:i') ?? 'never' }}.
+        {{-- The provider withholds rare searches, so a table is never a complete picture of the site. --}}
+        @if(($latestIncomplete['queries'] ?? false) || ($latestIncomplete['pages'] ?? false) || ($latestIncomplete['countries'] ?? false))
+        The query, page and country tables are limited to the first rows the provider returned; totals are unaffected.
+        @endif
+    </p>
     @endif
 </section>
+
+@if($alerts !== [])
+<section class="card" data-reveal>
+    <div class="section-heading">
+        <div>
+            <h2>Declining clicks</h2>
+            <p>Pages and queries whose clicks fell by at least {{ number_format((float) config('erp.search_console.alert_click_drop_percent', 20), 0) }} % against the previous full window, counting only rows that had at least {{ number_format($alertMinImpressions) }} impressions before. Search clicks are not GA4 sessions.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Grain</th><th>Value</th><th>Clicks now</th><th>Clicks before</th><th>Change</th><th>Impressions before</th></tr></thead>
+            <tbody>
+                @foreach($alerts as $alert)
+                <tr>
+                    <td>{{ $alert['dimension'] === 'page' ? 'Page' : 'Query' }}</td>
+                    <td class="break-all">{{ $alert['value'] }}</td>
+                    <td>{{ number_format($alert['clicks']) }}</td>
+                    <td>{{ number_format($alert['previous_clicks']) }}</td>
+                    <td>{{ number_format($alert['delta'], 1) }} %</td>
+                    <td>{{ number_format($alert['previous_impressions']) }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</section>
+@endif
 @php
     $snapshot = $selected ? $snapshots->get($selected->id) : null;
     $daily = is_array($snapshot?->daily) ? array_values($snapshot->daily) : [];
@@ -274,6 +335,173 @@
     @endif
 </section>
 @endif
+@endif
+
+@if($board !== null)
+@php
+    $boardMeta = [
+        'queries' => ['Search queries', 'query', 'The queries people used to find the site, ranked by clicks in the reported window. Google withholds searches it considers rare, so this table is never the complete picture of who found the site.'],
+        'pages' => ['Landing pages', 'page', 'Organic search clicks per page in the reported window. A page property lists the URLs Search Console reports for that property.'],
+        'devices' => ['Devices', 'device', 'Clicks and impressions per device class. Google returns three classes; anything it withholds is missing from both totals.'],
+        'countries' => ['Countries', 'country', 'Clicks and impressions per country, ranked by clicks. Only the first rows the provider returned are stored, so a long tail may be absent.'],
+    ];
+    [$boardTitle, $boardNoun, $boardNote] = $boardMeta[$report] ?? ['Search results', 'row', ''];
+@endphp
+<section class="card" data-reveal>
+    <div class="section-heading">
+        <div>
+            <h2>{{ $boardTitle }}</h2>
+            <p>
+                @if($period)
+                {{ $period['start'] }} to {{ $period['end'] }}
+                @if($period['has_previous']) · compared with {{ $period['previous_start'] }} to {{ $period['previous_end'] }} @endif
+                · {{ number_format($board->total()) }} {{ $boardNoun }}(s) stored
+                @else
+                No window is stored for {{ $selected ? 'this property' : 'these properties' }} yet
+                @endif
+            </p>
+            <p class="muted">{{ $boardNote }} CTR is clicks divided by impressions and average position is weighted by impressions. Search clicks are not GA4 sessions.</p>
+        </div>
+    </div>
+    @php
+        $boardSnapshot = $selected ? $snapshots->get($selected->id) : $snapshots->first();
+        $boardIncomplete = is_array($boardSnapshot?->incomplete) ? $boardSnapshot->incomplete : [];
+    @endphp
+    @if($boardIncomplete[$report] ?? false)
+    {{-- The provider capped this table, so say so instead of letting it look exhaustive. --}}
+    <p class="notice">This table is limited to the first rows the provider returned for the window. The headline totals come from the provider's own aggregate query and are unaffected.</p>
+    @endif
+    @if($board->isEmpty())
+    <p class="muted">Nothing is stored for this report yet. @if($canManage)Load the latest settled window above to request it.@else Ask a user with the SEO mapping permission to load a window.@endif</p>
+    @else
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>{{ ucfirst($boardNoun) }}</th><th>Clicks</th><th>Change</th><th>Impressions</th><th>CTR</th><th>Average position</th></tr></thead>
+            <tbody>
+                @foreach($board as $row)
+                <tr>
+                    <td class="break-all">{{ $row['value'] }}</td>
+                    <td>{{ number_format($row['clicks']) }}</td>
+                    <td>
+                        @if($row['delta'] === null)
+                        <small>—</small>
+                        @else
+                        <span class="{{ $row['delta'] >= 0 ? 'is-up' : 'is-down' }}">{{ $row['delta'] > 0 ? '+' : '' }}{{ number_format($row['delta'], 1) }} %</span>
+                        <small class="block">{{ number_format($row['previous_clicks']) }} before</small>
+                        @endif
+                    </td>
+                    <td>{{ number_format($row['impressions']) }}</td>
+                    <td>{{ number_format($row['ctr'], 2) }} %</td>
+                    <td>{{ number_format($row['position'], 1) }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-4">{{ $board->links() }}</div>
+    @endif
+</section>
+@endif
+
+@if($report === 'sitemaps' && $selected)
+<section class="card" data-reveal>
+    <div class="section-heading">
+        <div>
+            <h2>Submitted sitemaps</h2>
+            <p>What Search Console currently reports for {{ $selected->product_name ?: $selected->site_url }}. This screen is read-only: no sitemap is submitted, pinged or removed. A pending sitemap is one Google has not read yet.</p>
+        </div>
+        @if($canManage)
+        <form method="POST" action="{{ route('marketing.search.sitemaps.refresh') }}">@csrf
+            <input type="hidden" name="site" value="{{ $selected->id }}">
+            <button class="workspace-action">Refresh sitemap list</button>
+        </form>
+        @endif
+    </div>
+    @if($sitemaps->isEmpty())
+    <p class="muted">No sitemap is stored for this property yet. @if($selected->sitemaps_checked_at) Search Console reported none on {{ $selected->sitemaps_checked_at->format('Y-m-d H:i') }}. @else Load the latest figures or refresh the sitemap list to read it. @endif</p>
+    @else
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Sitemap</th><th>Type</th><th>Last submitted</th><th>Last read</th><th>Status</th><th>Errors</th><th>Warnings</th><th>URLs</th></tr></thead>
+            <tbody>
+                @foreach($sitemaps as $sitemap)
+                <tr>
+                    <td class="break-all">{{ $sitemap->path }}</td>
+                    <td>{{ $sitemap->type ?: '—' }}{{ $sitemap->is_sitemap_index ? ' · index' : '' }}</td>
+                    <td>{{ $sitemap->last_submitted?->format('Y-m-d H:i') ?: '—' }}</td>
+                    <td>{{ $sitemap->last_downloaded?->format('Y-m-d H:i') ?: 'Never' }}</td>
+                    <td>{{ $sitemap->is_pending ? 'Pending' : ($sitemap->last_downloaded ? 'Read' : 'Unknown') }}</td>
+                    <td>{{ number_format($sitemap->errors) }}</td>
+                    <td>{{ number_format($sitemap->warnings) }}</td>
+                    <td>
+                        @forelse((array) $sitemap->contents as $content)
+                        <small class="block">{{ $content['type'] ?? 'URLs' }}: {{ number_format((int) ($content['submitted'] ?? 0)) }} submitted</small>
+                        @empty
+                        —
+                        @endforelse
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    <p class="muted">Read {{ $selected->sitemaps_checked_at?->format('Y-m-d H:i') ?? 'never' }}. Indexed URL counts are the provider's own figures per sitemap and are not a site-wide index measurement.</p>
+    @endif
+</section>
+@endif
+
+@if($report === 'inspection' && $selected)
+<section class="card" data-reveal>
+    <div class="section-heading">
+        <div>
+            <h2>URL inspection</h2>
+            <p>One URL at a time, for {{ $selected->product_name ?: $selected->site_url }}. The answer is a sample for that URL: it is never a site-wide indexing count. The URL must belong to this property, and the request is recorded before anything is sent.</p>
+        </div>
+    </div>
+    @if($inspectionQuota)
+    <p class="{{ $inspectionQuota['exhausted'] ? 'notice error' : 'notice' }}">
+        {{ number_format($inspectionQuota['used']) }} of {{ number_format($inspectionQuota['limit']) }} inspections used today · {{ number_format($inspectionQuota['remaining']) }} remaining.
+        @if($inspectionQuota['exhausted']) Further requests are deferred with no verdict until the allowance resets. @endif
+    </p>
+    @endif
+    @if($canInspect)
+    <form method="POST" action="{{ route('marketing.search.inspect') }}" class="stack-form">@csrf
+        <input type="hidden" name="site" value="{{ $selected->id }}">
+        <label>URL to inspect
+            <input name="url" type="url" maxlength="500" required placeholder="{{ str_starts_with($selected->site_url, 'sc-domain:') ? 'https://'.substr($selected->site_url, strlen('sc-domain:')).'/' : $selected->site_url }}">
+        </label>
+        <button class="button">Queue inspection</button>
+    </form>
+    @else
+    <p class="muted">Inspecting a URL needs the SEO inspection permission.</p>
+    @endif
+    @if($inspections->isEmpty())
+    <p class="muted">No URL has been inspected for this property yet.</p>
+    @else
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>URL</th><th>Status</th><th>Verdict</th><th>Coverage</th><th>Canonical</th><th>Last crawl</th><th>Requested</th></tr></thead>
+            <tbody>
+                @foreach($inspections as $inspection)
+                <tr>
+                    <td class="break-all">{{ $inspection->url }}</td>
+                    <td>
+                        {{ ucfirst($inspection->status) }}
+                        @if($inspection->error)<small class="block">{{ $inspection->error }}</small>@endif
+                    </td>
+                    <td>{{ $inspection->verdict ?: '—' }}</td>
+                    <td>{{ $inspection->coverage_state ?: '—' }}@if($inspection->robots_txt_state)<small class="block">robots.txt: {{ $inspection->robots_txt_state }}</small>@endif</td>
+                    <td class="break-all">{{ $inspection->canonical_url ?: '—' }}</td>
+                    <td>{{ $inspection->crawled_at?->format('Y-m-d H:i') ?: '—' }}</td>
+                    <td>{{ $inspection->created_at?->format('Y-m-d H:i') ?: '—' }}@if($inspection->requester)<small class="block">{{ $inspection->requester->name }}</small>@endif</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
+</section>
+@endif
 
 <section class="card" data-reveal>
     <div class="section-heading">
@@ -289,7 +517,7 @@
                 @foreach($summary['rows'] as $row)
                 <tr>
                     <td>
-                        <a href="{{ route('marketing.search-performance.index', ['site' => $row['id']]) }}">{{ $row['product_name'] ?: $row['site_url'] }}</a>
+                        <a href="{{ route('marketing.search.index', ['site' => $row['id']]) }}">{{ $row['product_name'] ?: $row['site_url'] }}</a>
                         <small>{{ $row['product_name'] ? $row['site_url'] : ($row['last_checked_at'] ? 'Access checked '.$row['last_checked_at']->format('Y-m-d H:i') : 'Never checked') }}</small>
                     </td>
                     <td>{{ $row['clicks'] === null ? '—' : number_format($row['clicks']) }}</td>
@@ -323,12 +551,16 @@
             <tbody>
                 <tr><td>Clicks, impressions, CTR, average position</td><td>Search Analytics API: one aggregate query per window, plus one for the window before it</td><td>The window ends three days ago because reporting lags; the previous window of the same length supplies the change.</td></tr>
                 <tr><td>Daily series</td><td>Search Analytics API grouped by date</td><td>Withheld searches are missing from the daily rows, so the series can total slightly less than the aggregate figure.</td></tr>
-                <tr><td>Top queries and pages</td><td>Search Analytics API grouped by query and by page, ten rows each</td><td>Ordered by clicks. Only stored figures are shown; nothing is estimated.</td></tr>
+                <tr><td>Queries, pages, devices and countries</td><td>Search Analytics API grouped by each dimension, paged until the row cap</td><td>Stored per grain for the reported window and the window before it. A table capped at the row limit is labelled as limited; totals come from the provider's own aggregate query.</td></tr>
+                @if($seoEnabled)
+                <tr><td>Sitemaps</td><td>Sitemaps API: list only</td><td>Read-only. Nothing is submitted, pinged or removed; the errors and warnings are the provider's own per-sitemap counts.</td></tr>
+                <tr><td>URL inspection</td><td>URL Inspection API, one URL per request on demand</td><td>A sample for one URL, never a site-wide indexing count. The daily allowance is enforced before a request is made.</td></tr>
+                @endif
                 <tr><td>Access and history</td><td>Integration &amp; API Management → Connector settings</td><td>The shared Google OAuth application is used with the read-only <code>webmasters.readonly</code> scope. Every load is stored for the scheduled review.</td></tr>
             </tbody>
         </table>
     </div>
-    <p class="muted">This screen does not publish sitemaps, request indexing, inspect URLs or use the URL Inspection API, so no write scope is requested. Google Ads cost, revenue attribution and return on investment need advertising or finance connectors that this module does not include.</p>
+    <p class="muted">This screen never publishes a sitemap, never requests indexing and never removes anything at Google, so no write scope is requested. Clicks are organic search clicks from Search Console; they are not GA4 sessions, and a page's search clicks do not equal its visits. Core Web Vitals needs a separate field or lab source (CrUX or PageSpeed Insights) and is not reported here. Google Ads cost, revenue attribution and return on investment need advertising or finance connectors that this module does not include.</p>
 </section>
 @endif
 </x-layouts.app>

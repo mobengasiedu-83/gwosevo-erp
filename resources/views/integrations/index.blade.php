@@ -149,7 +149,7 @@
 @if($section === 'connectors' && $canViewAnalytics)
 <dialog id="google-search-console-dialog" class="connector-dialog" data-connector-dialog aria-labelledby="google-search-console-dialog-title">
     <div class="connector-dialog-panel">
-        <header class="connector-dialog-header"><div><span class="connector-dialog-eyebrow">Read-only search performance</span><h2 id="google-search-console-dialog-title">Google Search Console</h2><p>Verify exact Search Console properties so this organization can read their search performance. Sitemaps and URL inspection are never modified.</p></div><button type="button" class="connector-dialog-close workspace-action" data-connector-close aria-label="Close Google Search Console settings">Close</button></header>
+        <header class="connector-dialog-header"><div><span class="connector-dialog-eyebrow">Read-only search performance and SEO</span><h2 id="google-search-console-dialog-title">Google Search Console</h2><p>Verify exact Search Console properties so this organization can read their search performance and SEO monitoring. Submitted sitemaps are listed read-only and a URL can be inspected on demand; nothing is submitted, removed or re-indexed.</p></div><button type="button" class="connector-dialog-close workspace-action" data-connector-close aria-label="Close Google Search Console settings">Close</button></header>
         <div class="connector-dialog-body">
             <p class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
                 Search Console reuses the shared Google OAuth application from the Google Analytics 4 connector.

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Domain\Administration\Modules;
 use App\Domain\Integrations\ConnectorAccess;
 use App\Domain\Integrations\MarketingPlatformCatalog;
+use App\Models\Opportunity;
 use App\Models\User;
 
 class WorkspaceNavigation
@@ -39,7 +40,7 @@ class WorkspaceNavigation
             $groups['Commercial & Sales'][] = ['label' => 'Opportunities', 'route' => 'opportunities.index', 'match' => ['opportunities.index', 'opportunities.create', 'opportunities.show', 'opportunities.edit', 'opportunities.stage'], 'icon' => 'activity'];
             $groups['Commercial & Sales'][] = ['label' => 'Pipeline', 'route' => 'opportunities.pipeline', 'match' => 'opportunities.pipeline', 'icon' => 'chart'];
         }
-        if (app(Modules::class)->enabled('sales') && $user->can('manageTargets', \App\Models\Opportunity::class)) {
+        if (app(Modules::class)->enabled('sales') && $user->can('manageTargets', Opportunity::class)) {
             $groups['Commercial & Sales'][] = ['label' => 'Targets', 'route' => 'opportunities.targets', 'match' => 'opportunities.targets*', 'icon' => 'chart'];
         }
         if (app(Modules::class)->enabled('contracts') && app(Modules::class)->enabled('sales') && $user->can('quotes.view')) {
@@ -59,7 +60,7 @@ class WorkspaceNavigation
         if (app(Modules::class)->enabled('commercial') && $user->can('commercial.discounts.view')) {
             $groups['Commercial & Sales'][] = ['label' => 'Discounts', 'route' => 'commercial.discounts', 'match' => 'commercial.discounts', 'icon' => 'check'];
         }
-        if (app(Modules::class)->enabled('marketing') && ($user->can('marketing.view') || $user->can('marketing.analytics.view'))) {
+        if (app(Modules::class)->enabled('marketing') && ($user->can('marketing.view') || $user->can('marketing.analytics.view') || $user->can('ads.view') || $user->can('marketing.attribution.view') || $user->can('executive.view') || $user->can('executive.manage') || $user->can('alerts.manage') || $user->can('insights.generate') || $user->can('insights.review'))) {
             $groups['Marketing & Digital Analytics'] = [];
             if ($user->can('marketing.view')) {
                 $groups['Marketing & Digital Analytics'][] = ['label' => 'Marketing Dashboard', 'route' => 'marketing.index', 'parameters' => ['section' => 'overview'], 'match' => 'marketing.index', 'icon' => 'grid', 'default' => true];
@@ -73,12 +74,45 @@ class WorkspaceNavigation
                 }
             }
             if ($user->can('marketing.analytics.view')) {
-                $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.*', 'icon' => 'chart'];
-                $groups['Marketing & Digital Analytics'][] = ['label' => 'Search Performance', 'route' => 'marketing.search-performance.index', 'match' => 'marketing.search-performance.*', 'icon' => 'chart'];
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Website & App Analytics', 'route' => 'marketing.analytics.index', 'match' => 'marketing.analytics.index', 'icon' => 'chart'];
+                if ((bool) config('erp.features.marketing_analytics_automation', true)) {
+                    $groups['Marketing & Digital Analytics'][] = ['label' => 'Reports & sync health', 'route' => 'marketing.analytics.reports.index', 'match' => 'marketing.analytics.reports.*', 'icon' => 'file', 'child' => true];
+                }
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Search & SEO', 'route' => 'marketing.search.index', 'match' => ['marketing.search.*', 'marketing.search-performance.*'], 'icon' => 'chart'];
+                if ((bool) config('erp.features.marketing_advertising', true) && $user->can('ads.view')) {
+                    $groups['Marketing & Digital Analytics'][] = ['label' => 'Advertising', 'route' => 'marketing.advertising.index', 'match' => 'marketing.advertising.*', 'icon' => 'activity'];
+                }
                 if (ConnectorAccess::viewable($user, MarketingPlatformCatalog::CATEGORIES) !== []) {
                     $groups['Marketing & Digital Analytics'][] = ['label' => 'Connector Insights', 'route' => 'marketing.insights.index', 'match' => 'marketing.insights.*', 'icon' => 'activity'];
                 }
                 $groups['Marketing & Digital Analytics'][] = ['label' => 'Connector Reporting', 'route' => 'marketing.connectors.index', 'match' => 'marketing.connectors.*', 'icon' => 'file'];
+            }
+            if ((bool) config('erp.features.marketing_attribution', true) && $user->can('marketing.attribution.view')) {
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Attribution', 'route' => 'marketing.attribution.index', 'match' => 'marketing.attribution.*', 'icon' => 'chart'];
+            }
+            $executive = $user->isSuperAdmin() || $user->canAny(['executive.view', 'executive.manage', 'alerts.manage', 'insights.generate', 'insights.review']);
+            if ((bool) config('erp.features.marketing_intelligence', true) && $executive) {
+                $groups['Marketing & Digital Analytics'][] = ['label' => 'Executive Dashboard', 'route' => 'marketing.intelligence.index', 'match' => 'marketing.intelligence.*', 'icon' => 'grid'];
+                // Each child tab is listed only for a permission that may open it, so the menu never
+                // offers a screen the server would refuse.
+                foreach ([
+                    ['Targets', 'targets', 'chart', ['executive.view', 'executive.manage']],
+                    ['Alerts', 'alerts', 'bell', ['executive.view', 'executive.manage', 'alerts.manage']],
+                    ['AI insights', 'insights', 'search', ['executive.view', 'executive.manage', 'insights.generate', 'insights.review']],
+                    ['Briefings', 'briefings', 'calendar', ['executive.view', 'executive.manage']],
+                ] as [$label, $tab, $icon, $allowed]) {
+                    if (! $user->isSuperAdmin() && ! $user->canAny($allowed)) {
+                        continue;
+                    }
+                    $groups['Marketing & Digital Analytics'][] = [
+                        'label' => $label,
+                        'route' => 'marketing.intelligence.index',
+                        'parameters' => ['tab' => $tab],
+                        'match' => 'marketing.intelligence.*',
+                        'icon' => $icon,
+                        'child' => true,
+                    ];
+                }
             }
         }
         if (app(Modules::class)->enabled('sales') && $user->can('opportunities.reports.view')) {
@@ -117,8 +151,12 @@ class WorkspaceNavigation
         }
         if (app(Modules::class)->enabled('attendance') && ($user->can('attendance.view') || $user->can('attendance.self'))) {
             $groups['Human Resources'] ??= [];
-            if ($user->can('attendance.view')) $groups['Human Resources'][] = ['label' => 'Attendance', 'route' => 'attendance.index', 'match' => 'attendance.index', 'icon' => 'calendar'];
-            if ($user->can('attendance.view') || $user->can('attendance.self')) $groups['Human Resources'][] = ['label' => 'Leave', 'route' => 'attendance.leave', 'match' => 'attendance.leave', 'icon' => 'calendar'];
+            if ($user->can('attendance.view')) {
+                $groups['Human Resources'][] = ['label' => 'Attendance', 'route' => 'attendance.index', 'match' => 'attendance.index', 'icon' => 'calendar'];
+            }
+            if ($user->can('attendance.view') || $user->can('attendance.self')) {
+                $groups['Human Resources'][] = ['label' => 'Leave', 'route' => 'attendance.leave', 'match' => 'attendance.leave', 'icon' => 'calendar'];
+            }
         }
         if (app(Modules::class)->enabled('performance') && $user->can('performance.view')) {
             $groups['Human Resources'] ??= [];
@@ -204,10 +242,16 @@ class WorkspaceNavigation
         }
         if (app(Modules::class)->enabled('contact_centre') && $user->can('calls.view')) {
             $groups['Customer Experience'] = [['label' => 'Contact Centre', 'route' => 'contact-centre.index', 'match' => 'contact-centre.index', 'icon' => 'activity']];
-            if ($user->can('calls.supervise')) $groups['Customer Experience'][] = ['label' => 'Live Monitoring', 'route' => 'customer-experience.live-monitoring', 'match' => 'customer-experience.live-monitoring', 'icon' => 'activity'];
+            if ($user->can('calls.supervise')) {
+                $groups['Customer Experience'][] = ['label' => 'Live Monitoring', 'route' => 'customer-experience.live-monitoring', 'match' => 'customer-experience.live-monitoring', 'icon' => 'activity'];
+            }
             $groups['Customer Experience'][] = ['label' => 'Call Records', 'route' => 'customer-experience.call-records', 'match' => 'customer-experience.call-records', 'icon' => 'file'];
-            if ($user->can('calls.recordings.view')) $groups['Customer Experience'][] = ['label' => 'Recordings', 'route' => 'customer-experience.recordings', 'match' => 'customer-experience.recordings', 'icon' => 'file'];
-            if ($user->can('calls.qa.manage')) $groups['Customer Experience'][] = ['label' => 'Quality Assurance', 'route' => 'customer-experience.quality-assurance', 'match' => 'customer-experience.quality-assurance', 'icon' => 'check'];
+            if ($user->can('calls.recordings.view')) {
+                $groups['Customer Experience'][] = ['label' => 'Recordings', 'route' => 'customer-experience.recordings', 'match' => 'customer-experience.recordings', 'icon' => 'file'];
+            }
+            if ($user->can('calls.qa.manage')) {
+                $groups['Customer Experience'][] = ['label' => 'Quality Assurance', 'route' => 'customer-experience.quality-assurance', 'match' => 'customer-experience.quality-assurance', 'icon' => 'check'];
+            }
         }
         if (app(Modules::class)->enabled('support') && $user->can('tickets.view')) {
             $groups['Customer Experience'][] = ['label' => 'Tickets', 'route' => 'tickets.index', 'match' => 'tickets.*', 'icon' => 'file'];
@@ -229,9 +273,13 @@ class WorkspaceNavigation
                 $knowledgeLinks = [
                     ['Knowledge Bank', 'knowledge.index', [], 'search'],
                 ];
-                if ($user->can('knowledge.documents.view')) $knowledgeLinks[] = ['Documents', 'knowledge.sections', ['section' => 'documents'], 'file'];
+                if ($user->can('knowledge.documents.view')) {
+                    $knowledgeLinks[] = ['Documents', 'knowledge.sections', ['section' => 'documents'], 'file'];
+                }
                 $knowledgeLinks[] = ['AI Search', 'knowledge.sections', ['section' => 'ai-search'], 'search'];
-                if ($user->can('knowledge.sync.manage')) $knowledgeLinks[] = ['Sources', 'knowledge.sections', ['section' => 'sources'], 'key'];
+                if ($user->can('knowledge.sync.manage')) {
+                    $knowledgeLinks[] = ['Sources', 'knowledge.sections', ['section' => 'sources'], 'key'];
+                }
                 foreach ($knowledgeLinks as [$label, $route, $parameters, $icon]) {
                     $groups['Knowledge & Intelligence'][] = ['label' => $label, 'route' => $route, 'parameters' => $parameters, 'match' => $route, 'icon' => $icon];
                 }

@@ -27,6 +27,12 @@ class GoogleAnalyticsConnection extends Model
         'last_reported_at',
         'last_synced_at',
         'last_error',
+        'token_state',
+        'token_checked_at',
+        'sync_paused_at',
+        'last_health_status',
+        'last_health_check_at',
+        'last_successful_sync_at',
     ];
 
     protected $hidden = ['refresh_token'];
@@ -40,6 +46,10 @@ class GoogleAnalyticsConnection extends Model
             'validated_at' => 'datetime',
             'last_reported_at' => 'datetime',
             'last_synced_at' => 'datetime',
+            'token_checked_at' => 'datetime',
+            'sync_paused_at' => 'datetime',
+            'last_health_check_at' => 'datetime',
+            'last_successful_sync_at' => 'datetime',
         ];
     }
 
@@ -51,6 +61,27 @@ class GoogleAnalyticsConnection extends Model
     public function reportSnapshots(): HasMany
     {
         return $this->hasMany(GoogleAnalyticsReportSnapshot::class);
+    }
+
+    public function syncRuns(): HasMany
+    {
+        return $this->hasMany(GoogleAnalyticsSyncRun::class);
+    }
+
+    /**
+     * Whether this property may be read now.
+     *
+     * A disabled property, one without a connected Google account, or one whose authorisation Google
+     * rejected is skipped instead of being asked again: pausing stops new reads and never deletes the
+     * figures already stored.
+     */
+    public function syncAllowed(): bool
+    {
+        // A row created in this request has not read its database default yet, so a missing value
+        // means enabled. A disabled property or a rejected authorisation is skipped instead of asked.
+        return ($this->is_active ?? true)
+            && filled($this->refresh_token)
+            && (string) ($this->token_state ?? 'ok') !== 'reconnect_required';
     }
 
     /** The label the reporting screens show for this property. */

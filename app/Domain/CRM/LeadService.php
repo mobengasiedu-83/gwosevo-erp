@@ -4,6 +4,8 @@ namespace App\Domain\CRM;
 
 use App\Domain\Administration\CustomFields;
 use App\Domain\Administration\NumberSequence;
+use App\Domain\Marketing\AttributionLifecycle;
+use App\Domain\Sales\OpportunityService;
 use App\Models\Account;
 use App\Models\AuditEvent;
 use App\Models\Contact;
@@ -11,15 +13,23 @@ use App\Models\Lead;
 use App\Models\LeadStatusHistory;
 use App\Models\Opportunity;
 use App\Models\User;
-use App\Domain\Sales\OpportunityService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LeadService
 {
-    public function create(array $data, ?User $actor): Lead
+    /**
+     * Capture a lead and the arrival evidence it came with.
+     *
+     * The touches are passed in by the capture path that saw the request, so a lead created by a
+     * salesperson from the CRM carries none and is reported as unknown rather than being credited to
+     * a channel nobody observed.
+     *
+     * @param  list<array<string, mixed>>  $touches
+     */
+    public function create(array $data, ?User $actor, array $touches = []): Lead
     {
-        return DB::transaction(function () use ($data, $actor) {
+        return DB::transaction(function () use ($data, $actor, $touches) {
             $lead = Lead::create([...$data, 'custom_values' => app(CustomFields::class)->validate($data['custom_values'] ?? []), 'reference' => app(NumberSequence::class)->next('lead'), 'phone_normalized' => preg_replace('/\D+/', '', (string) ($data['phone'] ?? '')) ?: null, 'status' => 'new', 'created_by' => $actor?->id, 'updated_by' => $actor?->id]);
             $this->history($lead, null, 'new', 'Lead captured', $actor);
             $this->audit($lead, 'lead.created', null, $lead->only(['reference', 'status', 'source']), $actor);
@@ -33,7 +43,10 @@ class LeadService
                 $this->assign($lead, $owner, $actor, 'Automatic round-robin/rule assignment');
             }
 
-            return $lead->refresh();
+            $lead = $lead->refresh();
+            app(AttributionLifecycle::class)->leadCreated($lead, $touches, $actor);
+
+            return $lead;
         });
     }
 
@@ -83,6 +96,7 @@ class LeadService
             $this->refreshScore($lead);
             $this->history($lead, $from, 'qualified', 'Qualification completed', $actor);
             $this->audit($lead, 'lead.qualified', ['status' => $from], ['status' => 'qualified', 'score' => $lead->fresh()->score], $actor);
+            app(AttributionLifecycle::class)->leadQualified($lead->refresh(), $actor);
         });
     }
 
@@ -128,6 +142,7 @@ class LeadService
             $lead->update(['status' => 'converted', 'converted_at' => now(), 'account_id' => $account->id, 'contact_id' => $contact->id, 'opportunity_id' => $opportunity->id, 'updated_by' => $actor?->id]);
             $this->history($lead, 'qualified', 'converted', 'Converted to commercial records', $actor);
             $this->audit($lead, 'lead.converted', null, ['account_id' => $account->id, 'contact_id' => $contact->id, 'opportunity_id' => $opportunity->id], $actor);
+            app(AttributionLifecycle::class)->leadConverted($lead->refresh(), $opportunity, $actor);
         });
     }
 

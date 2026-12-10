@@ -2,44 +2,47 @@
 
 use App\Http\Controllers\Admin\AdministrationController;
 use App\Http\Controllers\Admin\ReferenceTransferController;
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DigitalAnalyticsController;
-use App\Http\Controllers\ConnectorReportingController;
-use App\Http\Controllers\SearchPerformanceController;
-use App\Http\Controllers\WorkspaceController;
-use App\Http\Controllers\CalendarSyncController;
-use App\Http\Controllers\GroupOverviewController;
-use App\Http\Controllers\LeadController;
-use App\Http\Controllers\CrmWorkspaceController;
-use App\Http\Controllers\Sales\OpportunityController;
-use App\Http\Controllers\Sales\SalesNotificationController;
-use App\Http\Controllers\Commercial\CommercialController;
-use App\Http\Controllers\ContactCentreController;
-use App\Http\Controllers\CustomerExperienceController;
-use App\Http\Controllers\Support\TicketController;
-use App\Http\Controllers\SmsController;
-use App\Http\Controllers\MarketingController;
-use App\Http\Controllers\MarketingInsightsController;
-use App\Http\Controllers\SocialMediaController;
-use App\Http\Controllers\HrController;
-use App\Http\Controllers\RecruitmentController;
-use App\Http\Controllers\PerformanceController;
+use App\Http\Controllers\AdvertisingController;
+use App\Http\Controllers\AnalyticsReportsController;
 use App\Http\Controllers\AttendanceController;
-use App\Http\Controllers\ProjectsController;
-use App\Http\Controllers\ProjectWorkspaceController;
-use App\Http\Controllers\FinanceController;
-use App\Http\Controllers\ProcurementController;
-use App\Http\Controllers\KnowledgeController;
-use App\Http\Controllers\LegalController;
-use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\AttributionController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\AutomationController;
-use App\Http\Controllers\IntegrationController;
-use App\Http\Controllers\SecurityCentreController;
-use App\Http\Controllers\UserManualController;
-use App\Models\SalesPipelineStage;
+use App\Http\Controllers\CalendarSyncController;
+use App\Http\Controllers\Commercial\CommercialController;
+use App\Http\Controllers\ConnectorReportingController;
+use App\Http\Controllers\ContactCentreController;
 use App\Http\Controllers\CRM\LeadAssignmentRulesController;
 use App\Http\Controllers\CRM\LeadNotificationController;
+use App\Http\Controllers\CrmWorkspaceController;
+use App\Http\Controllers\CustomerExperienceController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DigitalAnalyticsController;
+use App\Http\Controllers\ExecutiveIntelligenceController;
+use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\GroupOverviewController;
+use App\Http\Controllers\HrController;
+use App\Http\Controllers\IntegrationController;
+use App\Http\Controllers\KnowledgeController;
+use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LegalController;
+use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\MarketingInsightsController;
+use App\Http\Controllers\PerformanceController;
+use App\Http\Controllers\ProcurementController;
+use App\Http\Controllers\ProjectsController;
+use App\Http\Controllers\ProjectWorkspaceController;
+use App\Http\Controllers\RecruitmentController;
+use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\Sales\OpportunityController;
+use App\Http\Controllers\Sales\SalesNotificationController;
+use App\Http\Controllers\SearchPerformanceController;
+use App\Http\Controllers\SecurityCentreController;
+use App\Http\Controllers\SmsController;
+use App\Http\Controllers\SocialMediaController;
+use App\Http\Controllers\Support\TicketController;
+use App\Http\Controllers\UserManualController;
+use App\Http\Controllers\WorkspaceController;
 use App\Http\Middleware\AdministrationAccess;
 use Illuminate\Support\Facades\Route;
 
@@ -188,7 +191,7 @@ Route::middleware('auth')->group(function () {
     });
     Route::prefix('procurement')->name('procurement.')->group(function () {
         Route::get('/', [ProcurementController::class, 'index'])->name('index');
-        Route::get('/workspace/{section}', [ProcurementController::class, 'workspace'])->whereIn('section', ['suppliers','requisitions','approvals','rfqs','comparisons','purchase-orders','goods-receipt','supplier-invoices','inventory','asset-register','assignments','maintenance','transfers-disposal','reports'])->name('workspace');
+        Route::get('/workspace/{section}', [ProcurementController::class, 'workspace'])->whereIn('section', ['suppliers', 'requisitions', 'approvals', 'rfqs', 'comparisons', 'purchase-orders', 'goods-receipt', 'supplier-invoices', 'inventory', 'asset-register', 'assignments', 'maintenance', 'transfers-disposal', 'reports'])->name('workspace');
         Route::post('/suppliers', [ProcurementController::class, 'supplierStore'])->name('suppliers.store');
         Route::post('/requests', [ProcurementController::class, 'requestStore'])->name('requests.store');
         Route::put('/requests/{purchaseRequest}/decision', [ProcurementController::class, 'requestDecision'])->whereNumber('purchaseRequest')->name('requests.decision');
@@ -377,6 +380,20 @@ Route::middleware('auth')->group(function () {
         Route::post('/realtime', [DigitalAnalyticsController::class, 'realtime'])->middleware('throttle:12,1')->name('realtime');
         Route::put('/properties/{connection}', [DigitalAnalyticsController::class, 'updateMapping'])->whereNumber('connection')->name('mapping');
         Route::post('/properties/{connection}/validate', [DigitalAnalyticsController::class, 'validateProperty'])->whereNumber('connection')->middleware('throttle:6,1')->name('validate');
+
+        // Phase 2: reports, schedules, export history and sync health.
+        Route::get('/reports', [AnalyticsReportsController::class, 'index'])->name('reports.index');
+        Route::post('/reports', [AnalyticsReportsController::class, 'storeReport'])->name('reports.store');
+        Route::post('/exports', [AnalyticsReportsController::class, 'queueExport'])->middleware('throttle:12,1')->name('exports.store');
+        Route::get('/exports/{export}', [AnalyticsReportsController::class, 'download'])->whereNumber('export')->name('exports.download');
+        Route::get('/exports/{export}/recipient/{recipient}', [AnalyticsReportsController::class, 'downloadForRecipient'])
+            ->whereNumber('export')
+            ->whereNumber('recipient')
+            ->middleware('signed')
+            ->name('exports.recipient');
+        Route::post('/schedules', [AnalyticsReportsController::class, 'storeSchedule'])->name('schedules.store');
+        Route::delete('/schedules/{schedule}', [AnalyticsReportsController::class, 'deleteSchedule'])->whereNumber('schedule')->name('schedules.delete');
+        Route::post('/sync', [AnalyticsReportsController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
     });
     Route::prefix('marketing/insights')->name('marketing.insights.')->group(function () {
         Route::get('/', [MarketingInsightsController::class, 'index'])->name('index');
@@ -388,6 +405,45 @@ Route::middleware('auth')->group(function () {
     Route::prefix('marketing/search-performance')->name('marketing.search-performance.')->group(function () {
         Route::get('/', [SearchPerformanceController::class, 'index'])->name('index');
         Route::post('/load', [SearchPerformanceController::class, 'load'])->middleware('throttle:6,1')->name('load');
+    });
+    // The Search Console and SEO hub (Phase 3). The search-performance routes above stay reachable so
+    // an existing bookmark opens the same screen and every stored link keeps working.
+    Route::prefix('marketing/search')->name('marketing.search.')->group(function () {
+        Route::get('/', [SearchPerformanceController::class, 'index'])->name('index');
+        Route::post('/sync', [SearchPerformanceController::class, 'load'])->middleware('throttle:6,1')->name('sync');
+        Route::post('/sitemaps', [SearchPerformanceController::class, 'refreshSitemaps'])->middleware('throttle:6,1')->name('sitemaps.refresh');
+        Route::post('/inspect', [SearchPerformanceController::class, 'inspect'])->middleware('throttle:6,1')->name('inspect');
+    });
+    // Phase 4 advertising: read-only Google Ads and Meta Ads performance.
+    Route::prefix('marketing/advertising')->name('marketing.advertising.')->group(function () {
+        Route::get('/', [AdvertisingController::class, 'index'])->name('index');
+        Route::post('/sync', [AdvertisingController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
+        Route::put('/accounts', [AdvertisingController::class, 'saveAccount'])->middleware('throttle:12,1')->name('accounts.save');
+        Route::post('/fx-rates', [AdvertisingController::class, 'storeRate'])->middleware('throttle:12,1')->name('fx-rates.store');
+    });
+    // Phase 5 attribution: the lead-cohort funnel, one model's credit and the Finance reconciliation.
+    Route::prefix('marketing/attribution')->name('marketing.attribution.')->group(function () {
+        Route::get('/', [AttributionController::class, 'index'])->name('index');
+        Route::post('/refresh', [AttributionController::class, 'run'])->middleware('throttle:6,1')->name('refresh');
+    });
+    // Phase 6 executive intelligence: KPI board, targets, complete-window alerts, reviewed AI
+    // insights and scheduled briefings. The briefing link is signed by the delivery job.
+    Route::prefix('marketing/intelligence')->name('marketing.intelligence.')->group(function () {
+        Route::get('/', [ExecutiveIntelligenceController::class, 'index'])->name('index');
+        Route::post('/targets', [ExecutiveIntelligenceController::class, 'storeTarget'])->middleware('throttle:20,1')->name('targets.store');
+        Route::delete('/targets/{target}', [ExecutiveIntelligenceController::class, 'deleteTarget'])->whereNumber('target')->name('targets.delete');
+        Route::post('/alerts', [ExecutiveIntelligenceController::class, 'storeAlertRule'])->middleware('throttle:20,1')->name('alerts.store');
+        Route::put('/alerts/{rule}/toggle', [ExecutiveIntelligenceController::class, 'toggleAlertRule'])->whereNumber('rule')->name('alerts.toggle');
+        Route::put('/alerts/events/{event}/acknowledge', [ExecutiveIntelligenceController::class, 'acknowledgeAlert'])->whereNumber('event')->name('alerts.acknowledge');
+        Route::post('/insights', [ExecutiveIntelligenceController::class, 'generateInsight'])->middleware('throttle:6,1')->name('insights.store');
+        Route::put('/insights/{run}/review', [ExecutiveIntelligenceController::class, 'reviewInsight'])->whereNumber('run')->name('insights.review');
+        Route::post('/briefings', [ExecutiveIntelligenceController::class, 'storeBriefing'])->middleware('throttle:20,1')->name('briefings.store');
+        Route::put('/briefings/{briefing}/toggle', [ExecutiveIntelligenceController::class, 'toggleBriefing'])->whereNumber('briefing')->name('briefings.toggle');
+        Route::post('/briefings/opt-out', [ExecutiveIntelligenceController::class, 'optOutBriefing'])->name('briefings.opt-out');
+        Route::get('/briefings/{briefing}/{occurrence}', [ExecutiveIntelligenceController::class, 'briefing'])
+            ->whereNumber('briefing')
+            ->middleware('signed')
+            ->name('briefing');
     });
     Route::prefix('marketing/connectors')->name('marketing.connectors.')->group(function () {
         Route::get('/', [ConnectorReportingController::class, 'index'])->name('index');
@@ -562,7 +618,6 @@ Route::middleware('auth')->group(function () {
         Route::delete('/contracts/{contract}/portal-links/{token}', [CommercialController::class, 'portalRevoke'])->whereNumber('contract')->whereNumber('token')->name('portal.revoke');
     });
 });
-
 
 Route::middleware('throttle:60,1')->get('/client/contract/{token}', [CommercialController::class, 'portal'])->where('token', '[A-Za-z0-9]{64}')->name('commercial.portal');
 Route::middleware('throttle:60,1')->get('/client/contract/{token}/documents/{document}', [CommercialController::class, 'portalDocument'])->where('token', '[A-Za-z0-9]{64}')->whereNumber('document')->name('commercial.portal.document');

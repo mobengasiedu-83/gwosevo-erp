@@ -2,6 +2,7 @@
 
 namespace App\Domain\Sales;
 
+use App\Domain\Marketing\AttributionLifecycle;
 use App\Models\AuditEvent;
 use App\Models\Opportunity;
 use App\Models\OpportunityStageHistory;
@@ -36,6 +37,8 @@ class OpportunityService
             $opportunity->update(['reference' => 'OPP-'.str_pad((string) $opportunity->id, 6, '0', STR_PAD_LEFT)]);
             OpportunityStageHistory::create(['opportunity_id' => $opportunity->id, 'from_stage' => null, 'to_stage' => $stage->key, 'changed_by' => $actor->id, 'changed_at' => now()]);
             $this->audit($opportunity, 'opportunity.created', null, ['reference' => $opportunity->reference, 'stage' => $stage->key], $actor);
+            app(AttributionLifecycle::class)->opportunityCreated($opportunity->refresh(), $actor);
+
             return $opportunity->refresh();
         });
     }
@@ -60,6 +63,9 @@ class OpportunityService
                 OpportunityStageHistory::create(['opportunity_id' => $opportunity->id, 'from_stage' => $old['stage'], 'to_stage' => $stage->key, 'changed_by' => $actor->id, 'changed_at' => now()]);
             }
             $this->audit($opportunity, 'opportunity.updated', $old, $opportunity->only(array_keys($old)), $actor);
+            if ($stage->is_closed && $old['stage'] !== $stage->key) {
+                app(AttributionLifecycle::class)->opportunityClosed($opportunity->refresh(), $actor);
+            }
         });
     }
 

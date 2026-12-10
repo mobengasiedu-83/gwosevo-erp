@@ -2,7 +2,7 @@
 <section class="manual-hero">
     <span class="manual-eyebrow">GWO SEVO ERP · Help centre</span>
     <h1>{{ $documentTitle }}</h1>
-    <p>Browse practical guidance for the workspace, all 11 top-level menu areas, and the installed module workflows. Use the contents panel to jump to a section, or open a detailed module reference.</p>
+    <p>Browse practical guidance for the workspace, all 13 top-level menu areas, and the installed module workflows. Use the contents panel to jump to a section, or open a detailed module reference.</p>
     <p class="manual-source">The manual is rendered from the maintained files in <code>docs/</code>. User-facing workflow changes should be reflected there.</p>
 </section>
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\CRM;
 
 use App\Domain\Administration\Modules;
 use App\Domain\CRM\LeadService;
+use App\Domain\Marketing\TouchCaptureService;
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
 use App\Models\Organization;
@@ -22,7 +23,8 @@ class LeadCaptureController extends Controller
         $signature = (string) $request->header('X-CRM-Signature');
         abort_unless(strlen($signature) === 64 && hash_equals(hash_hmac('sha256', $request->getContent(), $secret), $signature), 403, 'Invalid capture signature.');
         $data = $this->validatePayload($request);
-        $lead = $this->idempotentCreate($organization, $request, $data, null, $service);
+        $touches = app(TouchCaptureService::class)->pending($request, (int) $organization->id, null, 'form');
+        $lead = $this->idempotentCreate($organization, $request, $data, null, $service, $touches);
 
         return response()->json(['accepted' => true, 'reference' => $lead->reference], 202);
     }
@@ -33,23 +35,29 @@ class LeadCaptureController extends Controller
         abort_unless($modules->enabled('crm'), 404);
         $data = $this->validatePayload($request);
         $organization = Organization::whereKey($request->user()->active_organization_id)->firstOrFail();
-        $lead = $this->idempotentCreate($organization, $request, $data, $request->user(), $service);
+        $touches = app(TouchCaptureService::class)->pending($request, (int) $organization->id, null, 'form');
+        $lead = $this->idempotentCreate($organization, $request, $data, $request->user(), $service, $touches);
 
         return response()->json(['id' => $lead->id, 'reference' => $lead->reference, 'status' => $lead->status], 201);
     }
 
-    private function idempotentCreate(Organization $organization, Request $request, array $data, ?User $actor, LeadService $service): Lead
+    /**
+     * Create the lead once per idempotency key, carrying the arrival evidence the capture path saw.
+     *
+     * @param  list<array<string, mixed>>  $touches
+     */
+    private function idempotentCreate(Organization $organization, Request $request, array $data, ?User $actor, LeadService $service, array $touches = []): Lead
     {
         $key = (string) $request->header('Idempotency-Key');
         abort_unless(preg_match('/^[A-Za-z0-9._:-]{8,128}$/', $key), 422, 'A valid Idempotency-Key header is required.');
         $payloadHash = hash('sha256', json_encode(['source' => $actor ? 'api' : 'website', 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        return DB::transaction(function () use ($organization, $key, $payloadHash, $data, $actor, $service) {
+        return DB::transaction(function () use ($organization, $key, $payloadHash, $data, $actor, $service, $touches) {
             DB::table('lead_capture_keys')->insertOrIgnore(['organization_id' => $organization->id, 'key' => $key, 'payload_hash' => $payloadHash, 'created_at' => now(), 'updated_at' => now()]);
             $saved = DB::table('lead_capture_keys')->where('organization_id', $organization->id)->where('key', $key)->lockForUpdate()->first();
             abort_unless($saved && hash_equals($saved->payload_hash, $payloadHash), 409, 'Idempotency-Key was already used for a different request.');
             if ($saved->lead_id) return Lead::findOrFail($saved->lead_id);
-            $lead = $service->create([...$data, 'source' => $actor ? 'api' : 'website', 'organization_id' => $organization->id], $actor);
+            $lead = $service->create([...$data, 'source' => $actor ? 'api' : 'website', 'organization_id' => $organization->id], $actor, $touches);
             DB::table('lead_capture_keys')->where('id', $saved->id)->update(['lead_id' => $lead->id, 'updated_at' => now()]);
 
             return $lead;

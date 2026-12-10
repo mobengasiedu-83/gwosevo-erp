@@ -1,35 +1,41 @@
 <?php
 
-use App\Domain\ContactCentre\VitalPbxCallHistory;
-use App\Domain\Finance\FinanceService;
-use App\Domain\Integrations\ExternalCalendarSync;
-use App\Domain\Identity\AccessReviews;
-use App\Jobs\HealthHeartbeat;
-use App\Console\Commands\SendLeadFollowUpAlerts;
 use App\Console\Commands\CaptureOpportunityForecast;
-use App\Console\Commands\SendOpportunityActionAlerts;
+use App\Console\Commands\DeliverBriefings;
+use App\Console\Commands\EvaluateAlerts;
+use App\Console\Commands\ReconcileAttribution;
 use App\Console\Commands\SendContractRenewalAlerts;
+use App\Console\Commands\SendLeadFollowUpAlerts;
+use App\Console\Commands\SendOpportunityActionAlerts;
+use App\Console\Commands\SyncAdvertising;
 use App\Console\Commands\SyncGoogleAnalytics;
 use App\Console\Commands\SyncGoogleSearchConsole;
+use App\Domain\Administration\Modules;
+use App\Domain\ContactCentre\VitalPbxCallHistory;
+use App\Domain\Finance\FinanceService;
+use App\Domain\Identity\AccessReviews;
+use App\Domain\Integrations\ExternalCalendarSync;
+use App\Domain\Integrations\ProviderRequestException;
+use App\Jobs\HealthHeartbeat;
+use App\Jobs\SendSmsMessage;
 use App\Models\AccessReview;
 use App\Models\CalendarSyncConnection;
+use App\Models\HrEmployee;
 use App\Models\PbxConnection;
-use App\Models\SystemSetting;
-use App\Models\User;
 use App\Models\SmsCampaign;
 use App\Models\SmsConsent;
 use App\Models\SmsMessage;
-use App\Models\HrEmployee;
-use App\Jobs\SendSmsMessage;
+use App\Models\SystemSetting;
+use App\Models\User;
 use App\Notifications\AutomationNotification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 Schedule::command('tickets:check-sla')->everyFiveMinutes()->withoutOverlapping();
 
@@ -49,7 +55,7 @@ Artisan::command('calendar:sync', function (ExternalCalendarSync $sync) {
                     'organization_id' => $connection->organization_id,
                     'user_id' => $connection->user_id,
                     'exception' => $exception::class,
-                    'http_status' => $exception instanceof \App\Domain\Integrations\ProviderRequestException ? $exception->httpStatus : null,
+                    'http_status' => $exception instanceof ProviderRequestException ? $exception->httpStatus : null,
                     'correlation_id' => $correlationId,
                 ]);
                 $this->error('Calendar sync failed for connection '.$connection->id.'. Reference: '.$correlationId);
@@ -71,7 +77,9 @@ Artisan::command('workspace:send-reminders', function () {
             foreach ($events as $event) {
                 DB::transaction(function () use ($event, &$sent) {
                     $locked = DB::table('workspace_calendar_events')->where('id', $event->id)->whereNull('reminder_sent_at')->lockForUpdate()->first();
-                    if (! $locked) return;
+                    if (! $locked) {
+                        return;
+                    }
                     $user = User::whereKey($locked->user_id)->where('status', 'active')->first();
                     if ($user) {
                         $preference = DB::table('automation_preferences')->where('organization_id', $locked->organization_id)
@@ -95,7 +103,9 @@ Artisan::command('sms:dispatch-scheduled', function () {
         ->orderBy('id')->chunkById(50, function ($campaigns) {
             foreach ($campaigns as $campaign) {
                 $changed = SmsCampaign::whereKey($campaign->id)->where('status', 'scheduled')->update(['status' => 'queued', 'started_at' => now()]);
-                if (! $changed) continue;
+                if (! $changed) {
+                    continue;
+                }
                 $messageIds = $campaign->messages()->where('status', 'queued')->pluck('id');
                 $messageIds->each(fn ($id) => SendSmsMessage::dispatch($id)->onQueue('sms'));
                 $dispatchedCampaigns++;
@@ -117,9 +127,12 @@ Artisan::command('automation:send-reminders', function () {
                 $steps = DB::table('automation_approval_steps')->where('request_id', $request->id)->where('stage', $request->current_stage)->where('status', 'pending')->get();
                 $rules = DB::table('automation_rules')->where('organization_id', $request->organization_id)->where('event_key', 'approval.overdue')->where('is_active', true)->get();
                 $matchingRules = collect($rules)->filter(function ($rule) use ($request) {
-                    if (! $rule->condition_field) return true;
+                    if (! $rule->condition_field) {
+                        return true;
+                    }
                     $actual = (string) ($request->{$rule->condition_field} ?? '');
                     $expected = (string) ($rule->condition_value ?? '');
+
                     return match ($rule->condition_operator) {
                         'not_equals' => $actual !== $expected,
                         'contains' => str_contains(mb_strtolower($actual), mb_strtolower($expected)),
@@ -129,7 +142,9 @@ Artisan::command('automation:send-reminders', function () {
                 $recipients = $matchingRules->isEmpty() ? $steps->pluck('approver_id')->all() : $matchingRules->flatMap(fn ($rule) => $rule->action === 'notify_requester' ? [$request->requested_by] : $steps->pluck('approver_id')->all())->all();
                 foreach (array_unique($recipients) as $userId) {
                     $user = User::find($userId);
-                    if (! $user) continue;
+                    if (! $user) {
+                        continue;
+                    }
                     $preference = DB::table('automation_preferences')->where('organization_id', $request->organization_id)->where('user_id', $userId)->where('event_key', 'automation.reminder')->first();
                     $inApp = $preference?->in_app ?? true;
                     $email = $preference?->email ?? false;
@@ -142,31 +157,40 @@ Artisan::command('automation:send-reminders', function () {
                     if ($email) {
                         try {
                             Mail::raw($body.' '.route('automation.index'), fn ($mail) => $mail->to($user->email)->subject('Approval overdue: '.$request->title));
-                            $status = 'sent'; $failure = null;
+                            $status = 'sent';
+                            $failure = null;
                         } catch (Throwable $exception) {
-                            $status = 'failed'; $failure = mb_substr($exception->getMessage(), 0, 1000);
+                            $status = 'failed';
+                            $failure = mb_substr($exception->getMessage(), 0, 1000);
                         }
                         DB::table('automation_delivery_logs')->insert(['organization_id' => $request->organization_id, 'user_id' => $userId, 'event_key' => 'automation.reminder', 'channel' => 'email', 'recipient' => $user->email, 'status' => $status, 'attempts' => 1, 'failure_reason' => $failure, 'metadata' => json_encode(['approval_request_id' => $request->id]), 'sent_at' => $status === 'sent' ? now() : null, 'created_at' => now(), 'updated_at' => now()]);
-                        if ($status === 'sent') $sent++;
+                        if ($status === 'sent') {
+                            $sent++;
+                        }
                     }
                     if (($preference?->sms ?? false)) {
                         $phone = HrEmployee::query()->where('organization_id', $request->organization_id)->where('user_id', $userId)->value('work_phone');
                         $phone = $phone ? preg_replace('/[^0-9+]/', '', $phone) : null;
                         $configured = filled(config('services.txtconnect.key')) && filled(config('services.txtconnect.sender')) && str_starts_with((string) config('services.txtconnect.base_url'), 'https://');
                         $consented = $phone && SmsConsent::query()->where('organization_id', $request->organization_id)->where('phone', $phone)->where('status', 'opted_in')->exists();
-                        if (! $configured || ! $phone || ! $consented || ! app(\App\Domain\Administration\Modules::class)->enabled('sms')) {
-                            $status = 'failed'; $failure = 'SMS needs a work phone, active TXTConnect configuration, enabled SMS module, and current opt-in consent.';
+                        if (! $configured || ! $phone || ! $consented || ! app(Modules::class)->enabled('sms')) {
+                            $status = 'failed';
+                            $failure = 'SMS needs a work phone, active TXTConnect configuration, enabled SMS module, and current opt-in consent.';
                         } else {
                             try {
                                 $message = SmsMessage::create(['organization_id' => $request->organization_id, 'to' => $phone, 'sender' => config('services.txtconnect.sender'), 'body' => mb_substr($body, 0, 1600), 'status' => 'queued', 'idempotency_key' => (string) Str::uuid(), 'created_by' => null]);
                                 SendSmsMessage::dispatch($message->id)->onQueue('sms');
-                                $status = 'queued'; $failure = null;
+                                $status = 'queued';
+                                $failure = null;
                             } catch (Throwable $exception) {
-                                $status = 'failed'; $failure = mb_substr($exception->getMessage(), 0, 1000);
+                                $status = 'failed';
+                                $failure = mb_substr($exception->getMessage(), 0, 1000);
                             }
                         }
                         DB::table('automation_delivery_logs')->insert(['organization_id' => $request->organization_id, 'user_id' => $userId, 'event_key' => 'automation.reminder', 'channel' => 'sms', 'recipient' => $phone, 'status' => $status, 'attempts' => 1, 'failure_reason' => $failure, 'metadata' => json_encode(['approval_request_id' => $request->id]), 'sent_at' => $status === 'queued' ? now() : null, 'created_at' => now(), 'updated_at' => now()]);
-                        if ($status === 'queued') $sent++;
+                        if ($status === 'queued') {
+                            $sent++;
+                        }
                     }
                 }
                 DB::table('automation_approval_requests')->where('id', $request->id)->update(['last_reminded_at' => now(), 'updated_at' => now()]);
@@ -208,7 +232,7 @@ Artisan::command('vitalpbx:check', function () {
         }
 
         $response = $request->get($baseUrl.'/api/v2/tenants');
-    } catch (\Throwable $exception) {
+    } catch (Throwable $exception) {
         report($exception);
         $this->error('VitalPBX API request failed. Check the URL, TLS certificate, firewall, and Laravel log.');
 
@@ -239,7 +263,7 @@ Artisan::command('vitalpbx:sync-calls', function (VitalPbxCallHistory $callHisto
         try {
             $result = $callHistory->sync($connection);
             $this->info(sprintf('%s: %d new, %d updated, %d skipped.', $connection->name, $result['imported'], $result['updated'], $result['skipped']));
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             report($exception);
             $this->error($connection->name.': call history sync failed. Check the API credentials, CDR permissions, and Laravel log.');
             $failed = true;
@@ -286,6 +310,20 @@ Schedule::command(SendContractRenewalAlerts::class)->daily()->withoutOverlapping
 Schedule::command('vitalpbx:sync-calls')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command(SyncGoogleAnalytics::class)->hourly()->withoutOverlapping();
 Schedule::command(SyncGoogleSearchConsole::class)->dailyAt('04:20')->withoutOverlapping();
+// Phase 4 advertising: read-only Google Ads and Meta Ads daily facts for mapped accounts.
+Schedule::command(SyncAdvertising::class)->dailyAt('04:40')->withoutOverlapping();
+// Phase 5 attribution: re-price credits from Finance's current invoices, payments and credit notes.
+Schedule::command(ReconcileAttribution::class)->hourlyAt(20)->withoutOverlapping();
+// Phase 6 executive intelligence: complete-window alerts in the morning and briefings when due.
+Schedule::command(EvaluateAlerts::class)->dailyAt('05:50')->withoutOverlapping();
+Schedule::command(DeliverBriefings::class)->everyFifteenMinutes()->withoutOverlapping();
+
+// Phase 2 GA4 automation: queued chunks, nightly late-data reprocess, deliveries, cleanup and health.
+Schedule::command('analytics:dispatch --mode=hourly')->hourlyAt(5)->withoutOverlapping();
+Schedule::command('analytics:dispatch --mode=nightly')->dailyAt('02:15')->withoutOverlapping();
+Schedule::command('analytics:deliver-reports')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('analytics:prune-exports')->dailyAt('03:30')->withoutOverlapping();
+Schedule::command('analytics:check-health')->everyFifteenMinutes()->withoutOverlapping();
 
 Artisan::command('finance:generate-recurring', function (FinanceService $finance) {
     $count = $finance->generateRecurringInvoices();
@@ -299,12 +337,14 @@ Artisan::command('security:prune-retained-data {--apply : Permanently delete eli
     $policies = DB::table('security_retention_policies')->whereNull('organization_id')->where('enabled', true)->orderBy('category')->get();
     if ($policies->isEmpty()) {
         $this->info('No retention policies are enabled. No records were changed.');
+
         return self::SUCCESS;
     }
     $plan = [];
     foreach ($policies as $policy) {
         if (! isset($targets[$policy->category])) {
             $this->warn("Skipping unsupported retention category: {$policy->category}");
+
             continue;
         }
         $cutoff = now()->subDays((int) $policy->retention_days);
@@ -314,10 +354,12 @@ Artisan::command('security:prune-retained-data {--apply : Permanently delete eli
     $this->table(['Category', 'Keep days', 'Eligible rows', 'Cutoff'], array_map(fn ($row) => [$row[0], $row[1], $row[2], $row[3]->toDateTimeString()], $plan));
     if (! $this->option('apply')) {
         $this->info('Preview only. Add --apply to delete these records.');
+
         return self::SUCCESS;
     }
     if (! $this->option('force') && ! $this->confirm('Permanently delete the eligible records shown above?')) {
         $this->warn('No records were changed.');
+
         return self::SUCCESS;
     }
     foreach ($plan as [$category, $days, $count, $cutoff]) {

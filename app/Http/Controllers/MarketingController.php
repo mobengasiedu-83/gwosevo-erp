@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Administration\Modules;
 use App\Domain\Administration\Settings;
 use App\Domain\CRM\LeadService;
+use App\Domain\Marketing\TouchCaptureService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use App\Domain\Identity\LeadAccess;
 use App\Http\Controllers\Controller;
@@ -204,11 +205,14 @@ class MarketingController extends Controller
         return back()->with('success', 'Marketing contact preference saved.');
     }
 
-    public function publicLanding(string $slug)
+    public function publicLanding(Request $request, string $slug)
     {
         $this->enabled();
         $page = MarketingLandingPage::where('slug', $slug)->where('is_published', true)->with(['campaign', 'campaign.organization'])->firstOrFail();
         abort_unless($page->campaign->status === 'active' && $page->campaign->organization->is_active, 404);
+        // Remember the arrival before the form is rendered, so the submission can still name the
+        // campaign that brought the visitor even when the form URL carries no tracking parameters.
+        app(TouchCaptureService::class)->remember($request, (int) $page->organization_id, (int) $page->campaign_id, 'landing');
         return response()->view('marketing.landing', compact('page'))->header('Referrer-Policy', 'strict-origin-when-cross-origin')->header('X-Robots-Tag', 'noindex');
     }
 
@@ -218,7 +222,7 @@ class MarketingController extends Controller
         $page = MarketingLandingPage::where('slug', $slug)->where('is_published', true)->with(['campaign', 'campaign.organization'])->firstOrFail();
         $campaign = $page->campaign;
         abort_unless($campaign->status === 'active' && $campaign->organization->is_active, 404);
-        $data = $request->validate(['first_name' => ['required','string','max:100'], 'last_name' => ['required','string','max:100'], 'email' => ['nullable','required_without:phone','email','max:255'], 'phone' => ['nullable','required_without:email','string','max:50'], 'company_name' => ['nullable','string','max:255'], 'industry' => ['nullable','string','max:255'], 'interests' => ['nullable','string','max:3000'], 'email_consent' => ['nullable','accepted'], 'sms_consent' => ['nullable','accepted'], 'affiliate_code' => ['nullable','string','max:50'], 'website' => ['nullable','string','max:255']]);
+        $data = $request->validate(['first_name' => ['required','string','max:100'], 'last_name' => ['required','string','max:100'], 'email' => ['nullable','required_without:phone','email','max:255'], 'phone' => ['nullable','required_without:email','string','max:50'], 'company_name' => ['nullable','string','max:255'], 'industry' => ['nullable','string','max:255'], 'interests' => ['nullable','string','max:3000'], 'email_consent' => ['sometimes','accepted'], 'sms_consent' => ['sometimes','accepted'], 'affiliate_code' => ['nullable','string','max:50'], 'website' => ['nullable','string','max:255']]);
         if ($request->filled('website')) return redirect()->route('marketing.landing.show', $slug)->with('status', 'Thanks. Your enquiry has been received.');
         $org = $campaign->organization_id;
         $email = isset($data['email']) ? mb_strtolower(trim($data['email'])) : null;
@@ -226,8 +230,9 @@ class MarketingController extends Controller
         $affiliate = ! empty($data['affiliate_code']) ? MarketingAffiliate::where('organization_id', $org)->where('code', $data['affiliate_code'])->where('is_active', true)->first() : null;
         abort_if(! empty($data['affiliate_code']) && ! $affiliate, 422, 'Referral code is not active.');
         $source = in_array($campaign->channel, ['event','referral'], true) ? $campaign->channel : 'campaign';
-        $lead = DB::transaction(function () use ($service, $data, $campaign, $page, $org, $email, $phone, $affiliate, $source) {
-            $lead = $service->create(['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $email, 'phone' => $phone, 'company_name' => $data['company_name'] ?? null, 'industry' => $data['industry'] ?? null, 'interests' => $data['interests'] ?? null, 'source' => $source, 'source_detail' => 'Landing page: '.$page->slug, 'marketing_campaign_id' => $campaign->id, 'marketing_affiliate_id' => $affiliate?->id, 'organization_id' => $org], null);
+        $touches = app(TouchCaptureService::class)->pending($request, (int) $org, (int) $campaign->id, 'form');
+        $lead = DB::transaction(function () use ($service, $data, $campaign, $page, $org, $email, $phone, $affiliate, $source, $touches) {
+            $lead = $service->create(['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $email, 'phone' => $phone, 'company_name' => $data['company_name'] ?? null, 'industry' => $data['industry'] ?? null, 'interests' => $data['interests'] ?? null, 'source' => $source, 'source_detail' => 'Landing page: '.$page->slug, 'marketing_campaign_id' => $campaign->id, 'marketing_affiliate_id' => $affiliate?->id, 'organization_id' => $org], null, $touches);
             if ($email && ! empty($data['email_consent'])) $this->saveConsent($org, 'email', $email, 'opted_in', 'Landing page: '.$page->slug, $lead->id, null);
             if ($phone && ! empty($data['sms_consent'])) {
                 $this->saveConsent($org, 'sms', $phone, 'opted_in', 'Landing page: '.$page->slug, $lead->id, null);

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\Integrations\GoogleSearchConsoleSyncService;
+use App\Jobs\SyncSearchConsoleSiteJob;
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleSearchConsoleSite;
 use Illuminate\Console\Command;
@@ -13,12 +14,16 @@ use Illuminate\Support\Facades\Schema;
  *
  * Search Console reporting lags by about two days, so a daily run is enough: the window is the 28
  * days ending three days ago, and the provider's own totals never change once that window is settled.
+ *
+ * `--queue` dispatches one unique job per property instead of reading inline, which is how a large
+ * portfolio is spread across workers without one slow property holding up the rest.
  */
 class SyncGoogleSearchConsole extends Command
 {
     protected $signature = 'analytics:sync-search-console
         {--site= : Sync one Search Console property connection by internal ID}
-        {--organization= : Only sync properties of one organization ID}';
+        {--organization= : Only sync properties of one organization ID}
+        {--queue : Dispatch one job per property instead of reading inline}';
 
     protected $description = 'Store read-only Google Search Console snapshots for verified properties';
 
@@ -48,6 +53,15 @@ class SyncGoogleSearchConsole extends Command
 
         if ($sites->isEmpty()) {
             $this->info('No Search Console property is due.');
+
+            return self::SUCCESS;
+        }
+
+        if ((bool) $this->option('queue')) {
+            foreach ($sites as $site) {
+                SyncSearchConsoleSiteJob::dispatch((int) $site->id);
+            }
+            $this->info("Queued {$sites->count()} Search Console property sync(s).");
 
             return self::SUCCESS;
         }

@@ -131,7 +131,7 @@
                 </tr>
                 <tr>
                     <td>Google Search Console</td>
-                    <td><a href="{{ route('marketing.search-performance.index') }}">Search performance</a> — settled clicks, impressions, CTR, average position, top queries and pages</td>
+                    <td><a href="{{ route('marketing.search.index') }}">Search performance and SEO</a> — settled clicks, impressions, CTR, average position, queries, pages, devices, countries, sitemaps and sampled URL inspection</td>
                     <td>Integration &amp; API Management → Connector settings → Analytics &amp; Reporting → Google Search Console</td>
                 </tr>
                 @foreach($categories as $key => $name)

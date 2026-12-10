@@ -4,6 +4,7 @@ namespace App\Domain\Integrations;
 
 use App\Models\GoogleAnalyticsAppSettings;
 use App\Models\GoogleAnalyticsConnection;
+use App\Models\GoogleAnalyticsDailyFact;
 use App\Models\GoogleAnalyticsReportSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -336,6 +337,144 @@ class GoogleAnalyticsReportingService
     }
 
     /**
+     * Read one report menu as a sync chunk: store the report snapshots and the daily facts (task 2.02).
+     *
+     * A chunk is one property, one menu and one window. The report snapshots are what the screens read;
+     * the daily facts prove which days the module actually holds, so coverage and history can be shown
+     * without adding daily rows into a period figure. Each block is stored independently, so a single
+     * unavailable breakdown keeps the others, and the first provider failure is returned so the caller
+     * can apply the retry policy instead of guessing from strings.
+     *
+     * @return array{tab: string, stored: int, facts: int, rows: int, failed: list<string>, warnings: list<string>, exception: ProviderRequestException|null}
+     */
+    public function syncRange(
+        GoogleAnalyticsAppSettings $settings,
+        GoogleAnalyticsConnection $connection,
+        string $tab,
+        CarbonImmutable $snapshotFrom,
+        CarbonImmutable $snapshotTo,
+        string $channel,
+        CarbonImmutable $factsFrom,
+        CarbonImmutable $factsTo
+    ): array {
+        $result = ['tab' => $tab, 'stored' => 0, 'facts' => 0, 'rows' => 0, 'failed' => [], 'warnings' => [], 'exception' => null];
+
+        $warning = $this->blockWarning($tab, $connection->platform);
+        if ($warning !== null) {
+            $result['warnings'][] = $warning;
+
+            return $result;
+        }
+
+        foreach ($this->blocks($tab, $connection->platform) as $block) {
+            try {
+                $payload = $block['kind'] === 'totals'
+                    ? $this->totalsPayload($settings, $connection, $snapshotFrom, $snapshotTo, $channel)
+                    : $this->dimensionPayload($settings, $connection, $block, $snapshotFrom, $snapshotTo, $channel);
+            } catch (Throwable $exception) {
+                $result['failed'][] = $block['title'].': '.$this->message($exception);
+                if ($exception instanceof ProviderRequestException) {
+                    $result['exception'] ??= $exception;
+                }
+                Log::channel('integrations')->warning('Google Analytics report block failed.', [
+                    'organization_id' => (int) $connection->organization_id,
+                    'property_id' => (string) $connection->property_id,
+                    'report' => $tab,
+                    'block' => $block['key'],
+                    'channel' => $channel === '' ? null : $channel,
+                    'error' => $this->message($exception),
+                ]);
+
+                continue;
+            }
+
+            $this->store($connection, $tab, $block, $snapshotFrom, $snapshotTo, $payload, $channel);
+            $result['stored']++;
+            $result['rows'] += count((array) ($payload['rows'] ?? []));
+
+            try {
+                $result['facts'] += $this->syncFacts($settings, $connection, $tab, $block, $factsFrom, $factsTo, $channel);
+            } catch (Throwable $exception) {
+                // The figures are already stored; a missing day list only costs history, not the report.
+                $result['warnings'][] = 'The daily history for '.$block['title'].' could not be read: '.$this->message($exception);
+            }
+        }
+
+        $connection->forceFill([
+            'last_reported_at' => now(),
+            'last_error' => $result['failed'] === [] ? null : mb_substr(implode(' ', $result['failed']), 0, 255),
+        ])->save();
+
+        return $result;
+    }
+
+    /**
+     * Store one row per day for a block, replacing the same property, menu, block, value and day.
+     *
+     * These rows never feed a period figure: distinct counts cannot be added across days, so the
+     * exact-period answer stays the provider's own aggregate. They exist for coverage and history, and
+     * a replayed chunk replaces its own rows instead of adding more.
+     *
+     * @param  array<string, mixed>  $block
+     */
+    private function syncFacts(
+        GoogleAnalyticsAppSettings $settings,
+        GoogleAnalyticsConnection $connection,
+        string $tab,
+        array $block,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+        string $channel
+    ): int {
+        $isTotals = ($block['kind'] ?? '') === 'totals';
+        $blockKey = (string) $block['key'];
+        $metricKeys = $isTotals
+            ? self::OVERVIEW_METRICS
+            : array_map(fn (array $metric) => (string) $metric['key'], (array) $block['metrics']);
+
+        $dimensions = [['name' => 'date']];
+        if (! $isTotals) {
+            $dimensions[] = ['name' => (string) $block['dimension']];
+        }
+
+        $body = $this->reports->runReport($settings, $connection, $this->filtered([
+            'dateRanges' => [['startDate' => $from->toDateString(), 'endDate' => $to->toDateString()]],
+            'dimensions' => $dimensions,
+            'metrics' => array_map(fn (string $metric) => ['name' => $metric], $metricKeys),
+            'orderBys' => [['dimension' => ['dimensionName' => 'date']]],
+            'limit' => $isTotals ? '400' : (string) max(1, min(100, (int) ($block['limit'] ?? 15) * 8)),
+        ], $channel, $isTotals ? null : (string) $block['dimension']));
+
+        $stored = 0;
+        foreach ((array) ($body['rows'] ?? []) as $row) {
+            $date = $this->formatDate((string) data_get($row, 'dimensionValues.0.value', ''));
+            if ($date === '') {
+                continue;
+            }
+            $value = $isTotals ? '' : trim((string) data_get($row, 'dimensionValues.1.value', ''));
+
+            GoogleAnalyticsDailyFact::query()->updateOrCreate(
+                [
+                    'google_analytics_connection_id' => (int) $connection->id,
+                    'report' => $tab,
+                    'block' => $blockKey,
+                    'dimension_hash' => sha1($blockKey.'|'.$value),
+                    'fact_date' => $date,
+                ],
+                [
+                    'organization_id' => (int) $connection->organization_id,
+                    'dimension_value' => $value === '' ? null : mb_substr($value, 0, 200),
+                    'metrics' => $this->parseMetricValues((array) ($row['metricValues'] ?? []), $metricKeys),
+                    'fetched_at' => now(),
+                ]
+            );
+            $stored++;
+        }
+
+        return $stored;
+    }
+
+    /**
      * Exact-period totals with the previous equal-length window and the daily trend (task 1.03).
      *
      * Google returns exact distinct counts per period, so the totals come from the provider's own
@@ -532,31 +671,44 @@ class GoogleAnalyticsReportingService
         return $points;
     }
 
-    /** Store one normalised block, replacing the same property, menu, block, filter and period. */
+    /**
+     * Store one normalised block, replacing the same property, menu, block, filter and period.
+     *
+     * The lookup compares the two date columns as dates rather than as datetimes: a DATE column reads
+     * back in the driver's own format, and a replay must find its own row on every driver rather than
+     * insert a duplicate the unique grain would reject.
+     */
     private function store(GoogleAnalyticsConnection $connection, string $tab, array $block, CarbonImmutable $from, CarbonImmutable $to, array $payload, string $channel = ''): void
     {
-        GoogleAnalyticsReportSnapshot::query()->updateOrCreate(
-            [
+        $snapshot = GoogleAnalyticsReportSnapshot::query()
+            ->where('google_analytics_connection_id', (int) $connection->id)
+            ->where('report', $tab)
+            ->where('block', (string) $block['key'])
+            ->where('filter_key', $channel)
+            ->whereDate('period_start', $from->toDateString())
+            ->whereDate('period_end', $to->toDateString())
+            ->first()
+            ?? new GoogleAnalyticsReportSnapshot([
                 'google_analytics_connection_id' => (int) $connection->id,
                 'report' => $tab,
                 'block' => (string) $block['key'],
                 'filter_key' => $channel,
                 'period_start' => $from->toDateString(),
                 'period_end' => $to->toDateString(),
-            ],
-            [
-                'organization_id' => (int) $connection->organization_id,
-                'status' => (string) $payload['status'],
-                'captured_at' => now(),
-                'dimensions' => $payload['dimensions'] ?? null,
-                'metrics' => $payload['metrics'] ?? null,
-                'rows' => $payload['rows'] ?? null,
-                'totals' => $payload['totals'] ?? null,
-                'previous_totals' => $payload['previous_totals'] ?? null,
-                'trend' => $payload['trend'] ?? null,
-                'warnings' => $payload['warnings'] ?? null,
-            ]
-        );
+            ]);
+
+        $snapshot->fill([
+            'organization_id' => (int) $connection->organization_id,
+            'status' => (string) $payload['status'],
+            'captured_at' => now(),
+            'dimensions' => $payload['dimensions'] ?? null,
+            'metrics' => $payload['metrics'] ?? null,
+            'rows' => $payload['rows'] ?? null,
+            'totals' => $payload['totals'] ?? null,
+            'previous_totals' => $payload['previous_totals'] ?? null,
+            'trend' => $payload['trend'] ?? null,
+            'warnings' => $payload['warnings'] ?? null,
+        ])->save();
     }
 
     /**
@@ -864,6 +1016,7 @@ class GoogleAnalyticsReportingService
                 $snapshot = $snapshots->get((int) $connection->id.'|'.$key);
                 if ($snapshot === null) {
                     $missing[] = $connection->label();
+
                     continue;
                 }
                 $carriers[] = ['connection' => $connection, 'snapshot' => $snapshot];
@@ -1240,12 +1393,3 @@ class GoogleAnalyticsReportingService
         return round(((float) $current - $previousValue) / $previousValue * 100, 1);
     }
 }
-
-
-
-
-
-
-
-
-

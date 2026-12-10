@@ -4,6 +4,7 @@ namespace App\Http\Controllers\CRM;
 
 use App\Domain\Administration\Modules;
 use App\Domain\CRM\LeadService;
+use App\Domain\Marketing\TouchCaptureService;
 use App\Domain\Social\MetaWebhookVerifier;
 use App\Http\Controllers\Controller;
 use App\Models\FacebookLeadPage;
@@ -140,7 +141,18 @@ class FacebookLeadWebhookController extends Controller
         ], fn ($value) => is_scalar($value) && (string) $value !== '');
         $sourceDetail = 'Facebook Lead Ads'.($details ? ' ('.collect($details)->map(fn ($value, $key) => $key.': '.$value)->implode(', ').')' : '');
 
-        return DB::transaction(function () use ($organization, $key, $data, $sourceDetail, $service) {
+        // A Meta lead-form submission is the arrival evidence: the campaign and ad identifiers Meta
+        // returns are long numeric codes, which the capture service never stores because a long digit
+        // run may be a phone number. The provider event key still makes the touch unique and replayed
+        // webhooks write one row.
+        $touches = app(TouchCaptureService::class)->fromProvider('facebook_lead_ads', [
+            'source' => 'meta',
+            'medium' => 'lead_ads',
+            'event_key' => $key,
+            'occurred_at' => $leadData['created_time'] ?? null,
+        ]);
+
+        return DB::transaction(function () use ($organization, $key, $data, $sourceDetail, $service, $touches) {
             $payloadHash = hash('sha256', json_encode(
                 ['source' => 'facebook', 'data' => $data, 'source_detail' => $sourceDetail],
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
@@ -170,7 +182,7 @@ class FacebookLeadWebhookController extends Controller
                 'organization_id' => $organization->id,
                 'source' => 'social',
                 'source_detail' => $sourceDetail,
-            ], null);
+            ], null, $touches);
 
             DB::table('lead_capture_keys')->where('id', $saved->id)->update([
                 'lead_id' => $lead->id,

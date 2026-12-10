@@ -73,6 +73,15 @@ class FacebookLeadWebhookTest extends TestCase
         $this->postSignedEvent($payload)->assertOk()->assertJson(['received' => true]);
 
         $this->assertDatabaseCount('leads', 1);
+        $this->assertDatabaseCount('marketing_touches', 1);
+        $this->assertDatabaseHas('marketing_touches', [
+            'organization_id' => $this->organization->id,
+            'intake' => 'facebook_lead_ads',
+            'position' => 'last',
+            'source' => 'meta',
+            'medium' => 'lead_ads',
+            'event_key' => 'facebook:123456789:9988776655',
+        ]);
         $this->assertDatabaseHas('leads', [
             'organization_id' => $this->organization->id,
             'first_name' => 'Ama',

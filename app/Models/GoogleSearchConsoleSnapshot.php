@@ -19,25 +19,30 @@ class GoogleSearchConsoleSnapshot extends Model
         'google_search_console_site_id',
         'period_start',
         'period_end',
+        'search_type',
         'captured_at',
         'totals',
         'previous_totals',
         'daily',
         'queries',
         'pages',
+        'coverage',
+        'incomplete',
     ];
 
     protected function casts(): array
     {
         return [
-            'period_start' => 'date',
-            'period_end' => 'date',
+            'period_start' => 'date:Y-m-d',
+            'period_end' => 'date:Y-m-d',
             'captured_at' => 'datetime',
             'totals' => 'array',
             'previous_totals' => 'array',
             'daily' => 'array',
             'queries' => 'array',
             'pages' => 'array',
+            'coverage' => 'array',
+            'incomplete' => 'array',
         ];
     }
 

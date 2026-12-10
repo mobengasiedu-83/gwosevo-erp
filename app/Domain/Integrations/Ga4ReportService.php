@@ -92,7 +92,6 @@ class Ga4ReportService
         ];
     }
 
-
     /**
      * Parse a compatibility response.
      *
@@ -194,41 +193,26 @@ class Ga4ReportService
             $suffix .= ' ['.$status.']';
         }
         if ($retryAfter !== '') {
-            $suffix .= ' Retry after '.$retryAfter.'.';
+            $suffix .= ' Retry after '.$retryAfter.'s.';
         }
 
-        return new ProviderRequestException('Google Analytics', $operation.$suffix, $response->status());
+        return new ProviderRequestException(
+            'Google Analytics',
+            $operation.$suffix,
+            $response->status(),
+            ctype_digit($retryAfter) ? (int) $retryAfter : null,
+            $status !== '' ? mb_substr($status, 0, 40) : null
+        );
     }
 
+    /**
+     * A current access token for this property.
+     *
+     * Refreshing per request would spend one token request per block, so the token is cached until
+     * shortly before Google expires it and refreshed once under a lock (Phase 2).
+     */
     private function accessToken(GoogleAnalyticsAppSettings $settings, GoogleAnalyticsConnection $connection): string
     {
-        if (blank($connection->refresh_token)) {
-            throw new ProviderRequestException('Google Analytics', 'token refresh (no Google account is connected)');
-        }
-
-        try {
-            $tokenResponse = Http::asForm()
-                ->connectTimeout(5)
-                ->timeout(15)
-                ->withOptions(['allow_redirects' => false])
-                ->post('https://oauth2.googleapis.com/token', [
-                    'client_id' => $settings->client_id,
-                    'client_secret' => $settings->client_secret,
-                    'refresh_token' => $connection->refresh_token,
-                    'grant_type' => 'refresh_token',
-                ]);
-        } catch (ConnectionException) {
-            throw new ProviderRequestException('Google Analytics', 'token refresh');
-        }
-
-        if (! $tokenResponse->successful()) {
-            throw new ProviderRequestException('Google Analytics', 'token refresh (the Google account must be reconnected)', $tokenResponse->status());
-        }
-        if (! is_string($tokenResponse->json('access_token')) || $tokenResponse->json('access_token') === '') {
-            throw new ProviderRequestException('Google Analytics', 'token refresh');
-        }
-
-        return (string) $tokenResponse->json('access_token');
+        return app(RefreshTokenService::class)->accessToken($settings, $connection);
     }
 }
-

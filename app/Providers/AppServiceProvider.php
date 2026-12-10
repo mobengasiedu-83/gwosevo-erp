@@ -40,6 +40,13 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MessageSending::class, [LogEmailActivity::class, 'sending']);
         Event::listen(MessageSent::class, [LogEmailActivity::class, 'sent']);
         Event::listen(NotificationFailed::class, [LogEmailActivity::class, 'failed']);
+
+        // A stock installation inherits the framework's sender name. Outbound mail
+        // should arrive from the workspace, never from "Laravel"; an explicit
+        // MAIL_FROM_NAME is left untouched.
+        if (in_array(strtolower(trim((string) config('mail.from.name'))), ['', 'laravel'], true)) {
+            config(['mail.from.name' => config('erp.brand.name')]);
+        }
         RateLimiter::for('crm-lead-capture', fn ($request) => Limit::perMinute(20)->by($request->ip()));
         RateLimiter::for('facebook-lead-webhook', fn ($request) => Limit::perMinute(120)->by($request->ip()));
         RateLimiter::for('google-ads-webhook', fn ($request) => Limit::perMinute(120)->by($request->ip()));

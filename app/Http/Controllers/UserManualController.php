@@ -54,6 +54,8 @@ class UserManualController extends Controller
             'top-level-module-nine-finance.md',
             'top-level-module-ten-knowledge-intelligence.md',
             'top-level-module-eleven-administration.md',
+            'top-level-module-twelve-marketing-digital-analytics.md',
+            'top-level-module-thirteen-integration-api-management.md',
         ];
         $topLevelDocuments = [];
         foreach ($topLevelKeys as $key) {

@@ -247,7 +247,8 @@ class DigitalAnalyticsTest extends TestCase
             'Affiliates & referrals',
             'Contact preferences',
             'Website & App Analytics',
-            'Search Performance',
+            'Reports & sync health',
+            'Search & SEO',
             'Connector Insights',
             'Connector Reporting',
         ], $marketing);
@@ -257,7 +258,7 @@ class DigitalAnalyticsTest extends TestCase
         $analyticsOnly = $this->userFor($this->organization, 'Reporting Viewer', ['marketing.analytics.view']);
         $analyticsOnlyGroups = app(WorkspaceNavigation::class)->groups($analyticsOnly);
         $this->assertSame(
-            ['Website & App Analytics', 'Search Performance', 'Connector Reporting'],
+            ['Website & App Analytics', 'Reports & sync health', 'Search & SEO', 'Connector Reporting'],
             collect($analyticsOnlyGroups['Marketing & Digital Analytics'] ?? [])->pluck('label')->all()
         );
 

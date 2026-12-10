@@ -21,7 +21,7 @@ Tax Codes and Approval Limits are setup pages linked from the Finance dashboard.
 
 ## Workflows
 
-- **Invoices:** create a draft with up to 25 description, quantity, unit price and tax-code lines; submit it for approval; a different authorized user approves or rejects it; an authorized Finance user issues an approved invoice. Outstanding balance reflects posted payments and issued credit notes.
+- **Invoices:** create a draft with up to 25 description, quantity, unit price and tax-code lines; submit it for approval; a different authorized user approves or rejects it; an authorized Finance user issues an approved invoice. Outstanding balance reflects posted payments and issued credit notes. The optional **Deal ID** links the invoice to a sales opportunity, which is what lets **Marketing & Digital Analytics → Attribution** price that deal from the invoice and reconcile the credit against it.
 - **Recurring Billing:** configure weekly, monthly, quarterly or yearly schedules. The scheduler creates invoice drafts; staff still review, approve and issue each invoice.
 - **Payments:** record a receipt against one invoice, then reconcile it against a statement reference. The workflow does not connect to a bank.
 - **Credit Notes:** submit a credit against an invoice for independent approval and issue. Issued credits reduce the invoice balance.

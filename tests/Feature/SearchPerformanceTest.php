@@ -124,6 +124,9 @@ class SearchPerformanceTest extends TestCase
             if (str_ends_with($url, '/sites')) {
                 return Http::response(['siteEntry' => [['siteUrl' => 'sc-domain:example.com', 'permissionLevel' => 'siteOwner']]]);
             }
+            if (str_ends_with($url, '/sitemaps')) {
+                return Http::response(['sitemap' => []]);
+            }
 
             $dimensions = $request->data()['dimensions'] ?? [];
             if ($dimensions === ['date']) {
@@ -138,6 +141,12 @@ class SearchPerformanceTest extends TestCase
             }
             if ($dimensions === ['page']) {
                 return Http::response(['rows' => [['keys' => ['https://example.com/pricing'], 'clicks' => 5, 'impressions' => 40, 'ctr' => 0.125, 'position' => 4.1]]]);
+            }
+            if ($dimensions === ['device']) {
+                return Http::response(['rows' => [['keys' => ['DESKTOP'], 'clicks' => 8, 'impressions' => 160, 'ctr' => 0.05, 'position' => 6.8]]]);
+            }
+            if ($dimensions === ['country']) {
+                return Http::response(['rows' => [['keys' => ['zaf'], 'clicks' => 11, 'impressions' => 240, 'ctr' => 0.0458, 'position' => 7.0]]]);
             }
 
             $totalsCalls++;
