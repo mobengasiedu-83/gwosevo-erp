@@ -740,6 +740,7 @@ Modules 20–22 are installed locally. Follow their respective [Module 20](../mo
 | Expired session / 419 | Reload the page, sign in if needed, then retry from a fresh form; do not blindly resubmit irreversible actions |
 | Forbidden / 403 | Ask an administrator to review authorization; changing the URL does not grant access |
 | Missing page / 404 | Check the application's base URL and whether the module/record exists and is enabled |
+| Search & SEO refresh fails | Select the affected property and retry the settled figures load. If the error persists, use **Integration & API Management → Connector settings** to verify access for that Search Console property. A successfully loaded window can contain zero results. |
 | Worker/scheduler unhealthy | Refer to the operator; refreshing the screen does not start host services |
 
 When escalating, provide the page name, time, active organization, record reference and displayed error. Do not send passwords, setup keys, recovery codes, invitation/reset links or client secrets.

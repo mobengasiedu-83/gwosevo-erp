@@ -317,6 +317,16 @@ class GoogleSearchConsoleReporter
         }
 
         $rows = $response->json('rows');
+        // Google can omit the rows key when a query returns no results.
+        if ($rows === null) {
+            $result = $response->object();
+            if ($result instanceof \stdClass
+                && ! property_exists($result, 'rows')
+                && ((array) $result === [] || in_array($result->responseAggregationType ?? null, ['auto', 'byPage', 'byProperty'], true))
+                && ! property_exists($result, 'error')) {
+                return [];
+            }
+        }
         if (! is_array($rows)) {
             throw new ProviderRequestException('Google Search Console', 'search performance read');
         }

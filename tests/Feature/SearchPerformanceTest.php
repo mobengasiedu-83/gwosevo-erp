@@ -101,7 +101,7 @@ class SearchPerformanceTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_load_stores_a_snapshot_from_the_faked_provider_window(): void
+    public function test_load_stores_a_snapshot_when_google_omits_rows_for_an_empty_window(): void
     {
         $manager = $this->userFor($this->organization, 'Analytics Manager', [
             'marketing.view',
@@ -146,14 +146,14 @@ class SearchPerformanceTest extends TestCase
                 return Http::response(['rows' => [['keys' => ['DESKTOP'], 'clicks' => 8, 'impressions' => 160, 'ctr' => 0.05, 'position' => 6.8]]]);
             }
             if ($dimensions === ['country']) {
-                return Http::response(['rows' => [['keys' => ['zaf'], 'clicks' => 11, 'impressions' => 240, 'ctr' => 0.0458, 'position' => 7.0]]]);
+                return Http::response(['responseAggregationType' => 'byProperty']);
             }
 
             $totalsCalls++;
 
             return $totalsCalls === 1
                 ? Http::response(['rows' => [['clicks' => 11, 'impressions' => 240, 'ctr' => 0.0458, 'position' => 7.0]]])
-                : Http::response(['rows' => [['clicks' => 8, 'impressions' => 200, 'ctr' => 0.04, 'position' => 7.6]]]);
+                : Http::response(['responseAggregationType' => 'byProperty']);
         });
 
         $this->actingAsVerified($manager)
@@ -164,7 +164,7 @@ class SearchPerformanceTest extends TestCase
 
         $snapshot = GoogleSearchConsoleSnapshot::query()->where('google_search_console_site_id', $site->id)->firstOrFail();
         $this->assertSame(11, $snapshot->totals['clicks']);
-        $this->assertSame(8, $snapshot->previous_totals['clicks']);
+        $this->assertSame(0, $snapshot->previous_totals['clicks']);
         $this->assertCount(2, $snapshot->daily);
         $this->assertSame('2026-11-30', $snapshot->daily[0]['key']);
         $this->assertSame('2026-12-01', $snapshot->daily[1]['key']);
