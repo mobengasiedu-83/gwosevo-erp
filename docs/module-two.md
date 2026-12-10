@@ -20,7 +20,7 @@ Implements catalogue module 02 in the existing Laravel/Blade ERP. The existing s
 
 Use **Users & access** for administration and **My security** for personal MFA, password and session controls. Access-review assignments and approval delegations also appear on the dashboard. Only active administrators can manage users, roles, audit activity or integration configuration status. Reviewers may inspect only reviews assigned to them (or all reviews when they are administrators).
 
-When mandatory MFA is enabled, unenrolled administrators must enroll an authenticator. Mandatory enrollment is currently disabled by user choice. Use the unchanged password to generate the setup key, add it to an authenticator app and confirm a six-digit code. Save the eight recovery codes when displayed; they are shown once. Manual authenticator setup avoids sending any secret to a third-party QR service.
+When mandatory MFA is enabled, unenrolled administrators must enroll an authenticator. Use the unchanged password to generate the setup key, add it to an authenticator app and confirm a six-digit code. Save the eight recovery codes when displayed; they are shown once. Manual authenticator setup avoids sending any secret to a third-party QR service.
 
 ## Environment configuration
 
@@ -28,7 +28,7 @@ All Microsoft and SMTP connection settings are in `.env`, as requested. `.env.ex
 
 | Variable | Purpose |
 | --- | --- |
-| ENTRA_ENABLED | Enable Microsoft sign-in after setup; currently false by user choice |
+| ENTRA_ENABLED | Enable Microsoft sign-in after provider and account setup |
 | ENTRA_TENANT_ID | Entra directory UUID |
 | ENTRA_CLIENT_ID | Entra application UUID |
 | ENTRA_CLIENT_SECRET | Secret entered locally by the operator; not returned by any UI |
@@ -42,7 +42,7 @@ All Microsoft and SMTP connection settings are in `.env`, as requested. `.env.ex
 | MAIL_FROM_ADDRESS / MAIL_FROM_NAME | Configured sender identity |
 | IDENTITY_REVIEW_INTERVAL_DAYS | Recertification interval, default 90, bounded 7–365 |
 
-The supplied tenant/client identifiers and unauthenticated SMTP relay configuration have been applied. Microsoft sign-in remains disabled until the client secret and exact redirect registration are configured. Linking a user requires their Entra **Object ID**, not their application/client ID or email. No live Microsoft login can be certified before those external configuration steps and a real tenant sign-in.
+Before enabling Microsoft sign-in, register the exact callback, configure the application credentials and link each ERP user to their Entra **Object ID**. Verify sign-in with an authorized test account.
 
 The production login and invitation/reset pages are served at <https://erp.gwosevo.com>. Keep `APP_URL`, `ENTRA_REDIRECT_URI` and the corresponding Microsoft Entra Web callback aligned with this domain; update all three together if the domain changes.
 

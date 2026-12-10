@@ -2,7 +2,7 @@
 
 **Edition:** 20 October 2026 · **Local status:** Installed
 
-Open **Security & Compliance → Security Centre**. The active Administrator role can access every action. Other access is assigned through **Administration → Permissions & Data Access**:
+Administrators open **Administration → Backup & Monitoring** for Security Centre. The active Administrator role can access every action. The underlying screen and controls check the following grants:
 
 | Permission | Capability |
 | --- | --- |

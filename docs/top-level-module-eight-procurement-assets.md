@@ -1,6 +1,6 @@
 # Top-level Module 8 — Procurement & Assets
 
-**Status:** Local implementation in progress. The module uses organization-scoped records and permission-gated navigation. It does not affect the production server.
+Records use the active organization. Menu and form access depend on procurement permissions. RFQs, Comparisons and Supplier Invoices display setup placeholders.
 
 ## Navigation
 
@@ -30,7 +30,7 @@ Records and their forms live in the submenu that owns them:
 
 - Supplier register with contact information, tax number and due-diligence notes.
 - Purchase requisitions with justification, needed-by date, estimated amount and an independent approve/reject decision. A requester cannot approve their own requisition.
-- Purchase orders generated only from approved requisitions, supporting multiple lines and suppliers.
+- Each purchase order uses one approved requisition and one supplier, with one or more order lines.
 - Partial and complete goods receipt with discrepancy notes. Receipts for stock items update location balances.
 - Inventory item and location setup, controlled adjustments and transfers, and reorder-level visibility.
 - Asset registration, current employee/location custody, maintenance scheduling/completion, and independent disposal decisions.
@@ -38,6 +38,17 @@ Records and their forms live in the submenu that owns them:
 - Organization-scoped purchasing commitment report by currency.
 - The four dashboard queues and every submenu register (suppliers, requisitions, purchase orders, goods receipt, stock balances, stock movements, assets, maintenance, disposals) are paged separately, so a long list no longer stops at a hidden row cap. Page size follows **Preferences → Page size**.
 - Submitting a submenu form returns you to that same submenu, so routine work stays in one place instead of returning to the dashboard.
+
+## Purchase, receive and assign
+
+1. Register the supplier in **Suppliers**. For goods tracked in stock, create the item and receipt location in **Inventory**.
+2. In **Requisitions**, record the need, estimated cost, currency and requested date. Have a different authorized person record the decision from **Approvals**.
+3. In **Purchase Orders**, select the approved requisition, choose the supplier and enter order lines. Select stock items on the lines that should update inventory.
+4. In **Goods Receipt**, select the order, record what arrived, choose the locations for stock lines and note discrepancies. A partial receipt preserves the outstanding quantities for the next delivery.
+5. In **Asset Register**, add a category, then record the equipment and its acquisition details. Use **Assignments** to assign the employee and location. The receiving employee opens **My asset custody** from the notification and accepts custody with an optional condition note.
+6. Use **Maintenance** to close completed work. Record transfers by updating location or custody. For a disposal, submit a request against the asset and have an independent reviewer decide it in **Transfers & Disposal**.
+
+For access, movement rules and handover status, see the [Procurement and asset operations guide](module-seventeen.md).
 
 ## Workflow boundaries requiring business decisions
 

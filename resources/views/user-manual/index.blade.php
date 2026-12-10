@@ -11,7 +11,7 @@
     @foreach($topLevelDocuments as $key => $title)
         <a class="manual-module-card" href="{{ route('user-manual', ['document' => $key]) }}">
             <span class="manual-module-number">{{ str_pad((string) (array_search($key, array_keys($topLevelDocuments), true) + 1), 2, '0', STR_PAD_LEFT) }}</span>
-            <span><strong>{{ preg_replace('/^(?:Top-level\s+)?Module\s+\d+\s*[—:-]?\s*/i', '', $title) }}</strong><small>Open module guide →</small></span>
+            <span><strong>{{ preg_replace('/^(?:Top-level\s+)?Module\s+\d+\s*[—:-]?\s*/iu', '', $title) }}</strong><small>Open module guide →</small></span>
         </a>
     @endforeach
 </section>

@@ -50,7 +50,7 @@ When AI answers are enabled, the question and retrieved permitted source excerpt
 
 ## Optional SharePoint sync
 
-In **Integration & API Management → Connectors → SharePoint / Microsoft Graph**, a super administrator enters the Entra tenant ID, application client ID, and client secret. The secret is encrypted in the database and never displayed again. Register an app-only Microsoft Graph application, grant the `Sites.Selected` application permission and admin consent, then explicitly grant the app read access to the intended SharePoint site; consent alone does not grant access.
+In **Integration & API Management → Connector settings → Configure SharePoint**, a super administrator enters the Entra tenant ID, application client ID, and client secret. The secret is encrypted in the database and never displayed again. Register an app-only Microsoft Graph application, grant the `Sites.Selected` application permission and admin consent, then explicitly grant the app read access to the intended SharePoint site; consent alone does not grant access.
 
 Then, as a user with `knowledge.sync.manage`, create a mapping on the Knowledge Bank **Sources** page using the target space, drive ID, and folder item ID. Choose **Browse and download** for a read-only view of that mapped folder, or **Sync SharePoint files** to import content.
 

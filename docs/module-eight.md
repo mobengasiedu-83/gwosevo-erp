@@ -21,7 +21,7 @@ The scheduler runs `tickets:check-sla` every five minutes. Breaches are recorded
 
 ## Staff workflow
 
-1. Open **Operations → Support tickets**.
+1. Open **Customer Experience → Tickets**.
 2. Add organization-specific categories and response/resolution targets for each priority under **Ticket setup**. Targets use elapsed minutes and apply when a ticket is created.
 3. Choose **New ticket**. Enter requester details, request description, priority and category. Optionally link a CRM account/contact or recent Contact Centre call, attach up to five files and assign a team/agent.
 4. Open a ticket to add customer-visible replies or internal notes, download authorized attachments, change ownership and move the ticket through open, assigned, in progress, waiting, resolved and closed.

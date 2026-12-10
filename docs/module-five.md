@@ -17,7 +17,7 @@
 ## Commissioning
 
 1. Sign in as Administrator and confirm **System configuration → Modules → Sales Pipeline & Opportunities** is enabled.
-2. Open Commercial → **Sales pipeline → Pipeline setup**.
+2. Open **Commercial & Sales → Service Catalogue**.
 3. Enter the four approved strategic service line names and seven approved integrated service package names. The supplied ERP documents specify the counts, not the names. The application intentionally does not invent the company's offerings.
 4. Review stage probabilities and display ordering with Sales leadership.
 5. Configure target periods and amounts under **Sales targets**.

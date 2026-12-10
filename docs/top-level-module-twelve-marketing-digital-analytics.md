@@ -36,7 +36,16 @@ Campaigns, Landing pages, Affiliates & referrals and Contact preferences are chi
 - **Attribution:** the lead-cohort **Funnel**, credit under one versioned model at a time (**First touch** or **Last non-direct touch**) and the **Finance reconciliation** against Finance's own invoices, payments and credit notes.
 - **Executive Dashboard:** the management board over the same stored facts, with metric changes, target progress, source links, a coverage table that separates *zero* from *nothing stored*, targets with their history, complete-window alert rules, human-reviewed AI narratives and scheduled briefings.
 
-Every screen in this group reads and plans. Loading figures, refreshing a board or queuing a sync reads from a provider; no page creates a campaign, changes a budget, publishes an ad, sends a campaign or moves money.
+Campaign creation, task updates and budget planning here affect ERP records. The measurement integrations read provider data. Advertising campaign creation, bid changes and ad publishing take place on the provider platform.
+
+## Run a campaign and measure it
+
+1. In **Campaigns**, create the plan with its owner, objective, channel and dates. Add tasks and update actual spend on the campaign. For inbound capture, publish a **Landing page** and activate its campaign. Use **Affiliates & referrals** for referral codes and **Contact preferences** for documented opt-ins or withdrawals.
+2. In **Website & App Analytics**, choose the product or property and date window. Check coverage dates, capture time and status before comparing figures. If a read is needed, request it from **Reports & sync health** as an authorized user. Return there to inspect the run, save a report, generate an export or schedule delivery for permitted recipients.
+3. In **Search & SEO**, select the verified property and look at **Queries**, **Pages**, device or country data. Use **Sitemaps** and **URL inspection** to check what Google reports about the site. In **Advertising**, select the reporting account and compare the specified dates and attribution windows.
+4. In **Connector Insights**, review the latest stored reading for the group. In **Connector Reporting**, open the individual connection for historical readings or delivered lead records. If the connection is unavailable or disabled, review its setup from **Integration & API Management**.
+5. In **Attribution**, select the cohort and one model. Review the funnel and match deal credit to Finance records in **Finance reconciliation**. Check the coverage before treating a missing value as zero.
+6. In **Executive Dashboard**, review the period and coverage, then open **Targets**, **Alerts**, **AI insights** or **Briefings** for the work your permissions allow. Have a reviewer check a generated narrative and its source figures before distribution.
 
 ## Permissions and setup
 

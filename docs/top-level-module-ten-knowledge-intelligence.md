@@ -29,6 +29,15 @@ Entries appear according to module availability and the signed-in user's permiss
 - **Exports:** download authorized saved reports as CSV. Source-level report permissions still apply.
 - **Paged lists:** saved custom reports, report schedules, popular knowledge searches, article feedback and the rows of a custom report are paged. A saved report lists its total row count and shows one page of rows at a time; the CSV export still contains the full result. Page size follows **Preferences → Page size**.
 
+## Publish knowledge and run a report
+
+1. In **Knowledge Bank**, select or create an organization space, choose the category and draft the article. Add source documents under the article where appropriate and submit for review. A second person with review permission approves it, then a third person with publish permission publishes it.
+2. Use **Documents** to find permitted attachments. Use **AI Search** to ask a question and inspect the linked sources when the approved AI provider is available. For SharePoint, use **Sources** to map an approved folder and browse or import its files. Review imported drafts before publishing.
+3. In **Executive Dashboards**, select the reporting period and confirm the available sources. In **Custom Reports**, select an authorized dataset, choose the columns, filters and measures and run the report. Review the reported row count before exporting.
+4. Use **Exports** to download CSV for the saved report. **Scheduled Reports** stores the intended cadence and recipients. For an actual analytics delivery schedule, use the separate **Marketing & Digital Analytics → Reports & sync health** workflow for eligible GA4 reports.
+
+See the [Knowledge Bank guide](module-eighteen.md) and [Reporting guide](module-nineteen.md).
+
 ## Commissioning limits and decisions
 
 The supplied decision register confirms these menu entries but labels many feature details “Confirm before build.” Confirm the business owner, role matrix, required data, retention, notification behavior, export limits, integrations and acceptance criteria with the relevant owners before production use.

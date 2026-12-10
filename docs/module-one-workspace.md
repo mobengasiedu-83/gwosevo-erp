@@ -36,6 +36,17 @@ The bell shows the unread count. The notification page lists personal notices wi
 
 Users can update their own display name and phone number. Email and authentication credentials remain managed through the administrator and account security flows. The page links to password/MFA security and notification preferences.
 
+## A daily staff workflow
+
+1. Open **My Dashboard** and check the active organization. Use **Customize dashboard** to choose the summary cards you want on your home page.
+2. Open **My Tasks** to review due work. Create a task with an assignee, priority and due date. Return to the task to update its status or add a comment. Keep project work in **Operations & Projects → Tasks** so it stays linked to its project.
+3. Open **My Approvals** to review staged requests awaiting you. Read the source request and record the appropriate decision with a note. Use the originating module for decisions managed there, such as quote, leave or invoice approval.
+4. Open **My Calendar** to review the deadlines and add personal events. For a connected calendar, check the last sync if an event or deadline is missing.
+5. Use **Notifications** to filter unread notices, follow the link in a notice to the work it refers to, and mark or archive notices after review.
+6. Open **My Profile** to update your name or phone. For password, MFA and active sessions, use **My security** from the account menu.
+
+For first-time sign-in, organization switching and account access, see [Getting started](user-guide/README.md#getting-started-and-navigation) and the [Identity guide](module-two.md).
+
 ## Legal pages
 
 Two public documents are published outside the signed-in shell: the privacy policy at `/legal/privacy` and the terms of service at `/legal/terms`. They are readable without an account because applicants, landing-page visitors and support-portal users need them before submitting anything. Signed-in users see the same wording inside the workspace, with the sidebar intact; guests receive a standalone page with a brand bar, a link to the other document and a print stylesheet.

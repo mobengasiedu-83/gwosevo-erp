@@ -1,6 +1,6 @@
 # Module 19 — Reports, Dashboards & Business Intelligence
 
-Open Workspace → **Reports & Insights**. The module adds organization-scoped summary cards, KPI definitions, custom grouped/detail reports, CSV exports, browser print output, and schedule configuration.
+Open **Knowledge & Intelligence → Executive Dashboards**, **Custom Reports**, **Scheduled Reports** or **Exports**. The module adds organization-scoped summary cards, KPI definitions, custom grouped/detail reports, CSV exports, browser print output, and schedule configuration.
 
 ## Install and grant access
 

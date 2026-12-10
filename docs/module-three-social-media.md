@@ -2,7 +2,7 @@
 
 **Status:** Installed locally for planning, manual activity capture, and inbound CRM leads from Facebook Lead Ads, Google Ads Lead Forms, WhatsApp Business, LinkedIn Lead Gen Forms, and Snapchat Lead Ads when their provider webhooks are configured. TikTok Lead Generation is not connected.
 
-The Social Media Management menu contains the 15 specified areas:
+The Social Media Management sidebar contains these 14 destinations:
 
 1. Social Media Dashboard
 2. Connected Accounts
@@ -18,7 +18,16 @@ The Social Media Management menu contains the 15 specified areas:
 12. Approval Workflows
 13. Social Analytics
 14. Automation Rules
-15. Lead capture connectors (opens Integration & API Management → Connector settings; no connector settings live in this menu)
+
+Use **Integration & API Management → Connector settings → Lead Capture** for provider connections.
+
+## Plan content and handle incoming activity
+
+1. In **Connected Accounts**, save an account profile for the platform you plan to use. In **Content Library**, upload the private assets staff need for the plan.
+2. In **Posts & Publishing**, create a draft, set the planned date and submit it for review. An authorized reviewer decides in **Approval Workflows**. Use **Content Calendar** to review planned dates and statuses. Publication itself takes place on the provider platform.
+3. In **Unified Social Inbox**, record a conversation. Use **Comments & Engagement** for comments or interactions and **Social Listening** for mentions. Update status, assign an owner or add a response note. Response notes stay internal.
+4. Use **Team Assignments** to manage responsibility and **Automation Rules** to route manually recorded items using local matching rules. Use **Social Leads** to capture a prospect in CRM and set consent only when the person gave it.
+5. Open **Campaign Management** for campaign context and **Social Analytics** for local counts. Use Marketing's **Connector Insights** or **Connector Reporting** for stored provider measurement figures where a read-only connection is configured.
 
 ## What is available
 

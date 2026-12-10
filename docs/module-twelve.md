@@ -1,6 +1,6 @@
 # Module 12 Recruitment and Assessments
 
-This guide describes the locally installed recruitment workflow. Open **Human Resources → Recruitment & assessments** or go to `/recruitment` after signing in. Records are scoped to the active organization.
+This guide describes the locally installed recruitment workflow. Open **Human Resources → Recruitment** or go to `/recruitment` after signing in. Records are scoped to the active organization.
 
 ## Install and access
 

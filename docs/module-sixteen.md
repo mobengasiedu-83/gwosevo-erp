@@ -1,6 +1,6 @@
 # Module 16 — Finance, invoicing and revenue
 
-**Status:** Installed locally. Open Finance → **Finance & billing**. Records belong to the active organization. Give people the Finance role or the specific finance permissions they need; requesters cannot approve their own invoices, credit notes or expense claims.
+**Status:** Installed locally. Open **Finance → Dashboard**. Records belong to the active organization. Give people the Finance role or the specific finance permissions they need; requesters cannot approve their own invoices, credit notes or expense claims.
 
 ## Billing workflow
 

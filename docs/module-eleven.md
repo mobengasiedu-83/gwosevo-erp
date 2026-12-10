@@ -4,7 +4,7 @@
 
 ## Access and organization scope
 
-Open Human Resources → **Employee directory**. Staff need `hr.view`; the Human Resources role receives Module 11 access. HR records are organization-specific. Non-administrators can access only their active organization memberships. Other roles should receive only the relevant permissions:
+Open **Human Resources → Employees**. Staff need `hr.view`; the Human Resources role receives Module 11 access. HR records are organization-specific. Non-administrators can access only their active organization memberships. Other roles should receive only the relevant permissions:
 
 - `hr.manage` — employee profiles, assignments, lifecycle tasks.
 - `hr.sensitive.view` and `hr.sensitive.manage` — personal/emergency details and restricted contract/case text.

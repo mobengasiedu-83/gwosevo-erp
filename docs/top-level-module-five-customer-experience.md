@@ -1,6 +1,6 @@
 # Top-level Module 5: Customer Experience
 
-The confirmed menu sequence from the consolidated navigation specification is:
+Open **Overview** for a summary, then choose the applicable submenu:
 
 1. Contact Centre
 2. Live Monitoring
@@ -26,6 +26,16 @@ The confirmed menu sequence from the consolidated navigation specification is:
 - **Feedback:** customer satisfaction scores and comments submitted from a private ticket portal after resolution, with an aggregate rating and low-score follow-up count.
 - **CX Reports:** active-organization call, ticket, SLA, QA, satisfaction and SMS totals, limited to the viewer's module permissions.
 - **Paged lists:** the agent activity table and recent call list on Live Monitoring are paged, and the availability counters cover every mapped extension rather than the visible page. Page size follows **Preferences → Page size**.
+
+## Handle a call or support case
+
+1. In **Contact Centre**, select the matched customer or lead where available, record the call and disposition, and assign a follow-up when needed. To dial from the ERP, use an authorized user account with a mapped PBX extension and an active profile. The extension has to connect for dialing to proceed.
+2. Use **Live Monitoring** to review reported extension states. Use **Call Records** to find the interaction by filter and **Recordings** to play an available audio file. Complete QA from the call workflow using a configured evaluation form, then review the results in **Quality Assurance**.
+3. In **Tickets**, create or open a case, confirm the category and priority, assign an owner and link the call if applicable. Use a public reply for the requester and an internal note for staff-only information. Update the status as the case advances.
+4. Watch the **SLA** queue and act on escalations. After resolution, use **Feedback** to review customer scores and comments. **CX Reports** summarizes the sources your role may access.
+5. In **SMS**, select an approved template or enter the message, check consent, and submit for delivery. Check the recorded outcome before retrying a failed send.
+
+See [Contact centre setup and controls](module-seven.md), [Ticket lifecycle and portal](module-eight.md), and [SMS delivery and consent](module-nine.md).
 
 ## Access and integrations
 

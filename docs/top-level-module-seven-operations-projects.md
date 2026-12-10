@@ -21,6 +21,16 @@ Menu entries are shown according to module availability and the current user's p
 
 Project details provide the corresponding write and review actions, including member assignment, task collaboration, encrypted attachments, risk entry, time logging, milestone approval and deliverable approval. Organization and project authorization checks apply on detail and action routes.
 
+## Plan and deliver a project
+
+1. Open **Projects**, create the project and assign the owner and members. Add workstreams and milestones with the target dates.
+2. On the project page, choose **Kanban** to see status groupings, **List** to work through rows or **Gantt chart** to inspect dates and dependencies. Add tasks and subtasks with an owner, due date and estimate. Use dependencies to record what must finish first.
+3. Open a task to add comments, attach files, record time and update progress. Use **Tasks** and **Timesheets** to review work across accessible projects. Use **Risks** to review ownership, due dates and mitigation.
+4. In **Milestones** or **Deliverables**, check sign-off requirements. Record evidence on the relevant task and have an authorized reviewer approve the pending milestone or deliverable before closing work that requires sign-off.
+5. Open **Operations Reports** to review overdue tasks, workload, milestones, risks and hours logged. Drill back into the project to update the underlying record.
+
+For permissions and the individual project views, see the [Project delivery guide](module-fifteen.md).
+
 ## Existing boundaries
 
 Reports show recorded operational data; they do not implement budget variance, forecasts or a financial ledger. Time entries do not currently have an approval or period-close workflow. Project approvals cover configured deliverables and milestones. Automatic dependency scheduling, mention notifications, due-date email reminders, drag-and-drop boards, malware scanning and external project-tool integrations are not part of this implementation. Configure the required policies and operating procedures before production use.

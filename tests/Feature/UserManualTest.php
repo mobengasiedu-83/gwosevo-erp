@@ -52,6 +52,7 @@ class UserManualTest extends TestCase
         $response = $this->actingAsVerified($this->admin)->get('/user-manual')
             ->assertOk()
             ->assertSee('all 13 top-level menu areas')
+            ->assertSee('<strong>Workspace</strong><small>', false)
             ->assertSee('Module 12 is')
             ->assertSee('Module 13 is')
             ->assertSee('Marketing &amp; Digital Analytics', false)

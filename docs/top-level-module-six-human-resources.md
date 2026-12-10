@@ -22,6 +22,17 @@ Menu entries appear only when the related module is enabled and the signed-in us
 - **HR Reports:** organization headcount by status, recorded tenure, 12-month separations/turnover snapshot, and contract renewal dates in the next 90 days.
 - **Paged lists:** attendance records, leave requests, timesheets, performance cycles, employee reviews and upcoming contract renewals are paged, so the total count is shown while only one page of rows is listed. Page size follows **Preferences → Page size**.
 
+## Employee and hiring procedures
+
+1. In **Employees**, open the employee profile to maintain work details, organization assignment, contract, documents and lifecycle tasks. Link the employee to their ERP account before assigning employee self-service work.
+2. In **Recruitment**, submit a requisition for review, create a vacancy and publish it if accepting external applications. Move applicants through stages, record interviews, and use **Assessments** to assign a template and score submissions. Have the offer approved before sharing it and use the hiring action after acceptance.
+3. Open **Onboarding** to review preboarding and outstanding tasks. From the employee profile, add or assign checklist items and mark completed work. Use the same profile to record training against the organization's course catalogue.
+4. In **Attendance**, set up shifts and holidays, record exceptions and review timesheets where authorized. In **Leave**, maintain approved leave types and balances, or decide pending requests as the eligible approver. Staff request leave, clock in or out and submit their timesheets through **Self-Service** as permitted.
+5. In **Appraisals**, define and open the review cycle, record self and manager reviews, then calibrate and approve using the applicable roles. Review evidence, KPI definitions, 360 feedback and development plans in the performance workflow.
+6. Open **HR Reports** for headcount, turnover and contracts due for renewal. For offboarding, finish the HR checklist and have an administrator review linked account access in **Users & access**.
+
+See [Employee records](module-eleven.md), [Recruitment and assessments](module-twelve.md), [Appraisals](module-thirteen.md) and [Attendance and self-service](module-fourteen.md).
+
 ## Permissions and data boundaries
 
 Employee profile access, sensitive personal data, employee documents, training management, HR reporting, recruitment actions, appraisal decisions, attendance administration and leave approvals use the existing `hr.*`, `recruitment.*`, `performance.*` and `attendance.*` permissions. Sensitive employee personal data and disciplinary cases remain separately permission-restricted. Organization ownership checks are retained for employee, recruitment, attendance and HR records.

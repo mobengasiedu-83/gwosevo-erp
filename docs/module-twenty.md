@@ -1,6 +1,6 @@
 # Module 20 — Notifications, Approvals & Automation
 
-Open **Notifications & Automation → Notification Centre**. The centre shows your in-app notices, current approval assignments, requests you submitted, configured workflows and delivery history for your active organization.
+Administrators open **Administration → Approvals** or **Administration → Notifications** for the automation centre. Staff open **Workspace → My Approvals** and **Workspace → Notifications** for their own queues. The centre shows your in-app notices, current approval assignments, requests you submitted, configured workflows and delivery history for your active organization.
 
 ## Install and access
 

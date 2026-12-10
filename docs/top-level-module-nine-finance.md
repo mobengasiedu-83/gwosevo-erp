@@ -32,6 +32,15 @@ Tax Codes and Approval Limits are setup pages linked from the Finance dashboard.
 - **Reports:** review revenue and receivables. Authorized users can export invoice data to CSV.
 - **Paged lists:** invoices, payments, credit notes, expense claims, budgets, tax codes, recurring schedules, approval limits, revenue groups, open receivables and the overview revenue table are paged, each with its own page position. Summary figures always cover the whole organization, not only the visible page. Page size follows **Preferences → Page size**.
 
+## Process a billing cycle
+
+1. Confirm the active organization and currency. Set up **Tax Codes** and **Approval Limits** from the Finance dashboard before processing invoices that depend on them.
+2. In **Invoices**, create the draft, use **Add line** for up to 25 lines, and check each tax code, the dates and the customer. Use **Deal ID** if the invoice should be linked to an opportunity for attribution. Submit for independent review. Issue the invoice after approval.
+3. In **Payments**, post the amount against the intended invoice, then reconcile it using the statement reference. For a correction, create a **Credit Note** and have the authorized reviewer decide it. Check the resulting invoice balance.
+4. Check **Receivables** for outstanding balances and ageing by currency. Review **Revenue** and **Reports** for billed amounts and download the authorized CSV where needed.
+5. In **Recurring Billing**, create the schedule and check for the resulting drafts while the scheduler is operating. Review and approve each draft in **Invoices** before issuing it.
+6. For expenses, submit the claim from **Expenses**, have an independent reviewer decide it, and record reimbursement after payment. Use **Budgets** to compare invoiced activity with the configured period and dimensions.
+
 ## Before operating
 
 Configure organization membership, roles and finance permissions; tax codes; invoice number sequences; approver limits; and recurring-invoice scheduling. Finance should confirm applicable tax treatment, invoice and credit-note approval limits, retention rules, and accounting export requirements before production use.

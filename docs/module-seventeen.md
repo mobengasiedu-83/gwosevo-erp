@@ -1,6 +1,6 @@
 # Module 17 — Procurement, Assets & Inventory
 
-**Status:** Installed locally · **Menu:** Operations & Projects → Procurement, assets & inventory
+**Status:** Installed locally · **Menu:** **Procurement & Assets → Procurement Dashboard**
 
 This module maintains an organization-scoped supplier register, purchase request approvals, purchase orders, goods receipts, stock balances and movements, and asset custody, maintenance and disposal records.
 

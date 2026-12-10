@@ -1,6 +1,6 @@
 # Module 03 — Organization, Departments & Branches
 
-Installed in the existing application on 17 October 2026 against the supplied Module Feature Breakdown. Open **Organization structure** from the workspace navigation.
+Installed in the existing application on 17 October 2026 against the supplied Module Feature Breakdown. Open **Administration → Organization** to manage the organization structure.
 
 | Requirement | Implementation |
 | --- | --- |

@@ -26,7 +26,7 @@ Leave request reasons are encrypted with `APP_KEY`. The HR employee status is no
 
 ## Timesheets and reporting
 
-Employees can submit timesheet entries with work date, activity, description and hours. Their manager or an HR approver may approve or reject submitted entries. Employees can cancel submissions while pending. Entries are not connected to projects or billing until Module 15 is implemented.
+Employees can submit timesheet entries with work date, activity, description and hours. Their manager or an HR approver may approve or reject submitted entries. Employees can cancel submissions while pending. Project time is recorded separately on tasks in [Operations & Projects](module-fifteen.md).
 
 Users with `attendance.reports.view` can see current-month counts for present, late, absent and approved leave days. Shift schedules, holiday entries, manual corrections, leave decisions and timesheet decisions are audit logged.
 

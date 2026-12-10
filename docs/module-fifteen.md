@@ -2,7 +2,7 @@
 
 ## Access and setup
 
-Open **Operations & Projects → Projects & tasks**. All records are scoped to the selected active organization. The Administrator role receives all Module 15 permissions. The Operations role receives project viewing, task management/assignment, comments, attachments, time entry and reports; assign `projects.manage`, `projects.approve` and `projects.risks.manage` to the appropriate project leads and approvers in **Administration → Roles & Permissions**.
+Open **Operations & Projects → Projects**. All records are scoped to the selected active organization. The Administrator role receives all Module 15 permissions. The Operations role receives project viewing, task management/assignment, comments, attachments, time entry and reports; assign `projects.manage`, `projects.approve` and `projects.risks.manage` to the appropriate project leads and approvers in **Administration → Roles & Permissions**.
 
 Confirm each employee has an active ERP user account and organization membership before assigning them. Keep approval permissions separate from task ownership where deliverable sign-off requires independence. Private project files are encrypted with `APP_KEY` on local storage. Back up the application key and private storage together, and use a production retention policy.
 

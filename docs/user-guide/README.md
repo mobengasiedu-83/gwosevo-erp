@@ -1,25 +1,37 @@
 # GWO SEVO ERP — User Guide
 
-**Edition:** 21 October 2026 · **Audience:** staff, supervisors, reviewers and administrators
+**Repository review:** 10 December 2026 · **Audience:** staff, supervisors, reviewers and administrators
 **Application:** <https://erp.gwosevo.com>
 
-## Visual guide
+## Find your module
 
-These diagrams summarize the main navigation groups and two common record flows. They describe the configured workflows; they are not live performance charts.
+Use the workspace map to find a module and the lead diagram to follow CRM intake through conversion.
 
 ![Map of the supplied top-level ERP areas grouped by how teams use them](https://erp.gwosevo.com/images/user-manual/module-map.svg)
 
 ![Lead workflow from capture through qualification and conversion](https://erp.gwosevo.com/images/user-manual/lead-flow.svg)
 
-![Approval workflow from request through supervisor and final review](https://erp.gwosevo.com/images/user-manual/approval-flow.svg)
-
 This guide is also available inside the ERP from the **User manual** link at the bottom of the workspace sidebar. The in-app manual renders this file and the linked module guides directly, so document updates appear there without copying content into a second source.
 
-The supplied top-level menu uses its own numbering. Top-level Module 1 is [Workspace](../module-one-workspace.md), Module 2 is [CRM & Customer Management](../module-two-crm.md), Module 3 is [Social Media Management](../module-three-social-media.md), Module 4 is [Commercial & Sales](../top-level-module-four-commercial-sales.md), Module 5 is [Customer Experience](../top-level-module-five-customer-experience.md), Module 6 is [Human Resources](../top-level-module-six-human-resources.md), Module 7 is [Operations & Projects](../top-level-module-seven-operations-projects.md), Module 8 is [Procurement & Assets](../top-level-module-eight-procurement-assets.md), Module 9 is [Finance](../top-level-module-nine-finance.md), Module 10 is [Knowledge & Intelligence](../top-level-module-ten-knowledge-intelligence.md), Module 11 is [Administration](../top-level-module-eleven-administration.md), Module 12 is [Marketing & Digital Analytics](../top-level-module-twelve-marketing-digital-analytics.md), and Module 13 is [Integration & API Management](../top-level-module-thirteen-integration-api-management.md). These are distinct from the older sequential catalogue numbers.
+The sidebar shows the areas allowed by your role, active organization and the site's enabled modules. Use the links below to find procedures, permission requirements and limits. The guide numbers cross-reference the original documentation; the table follows the current sidebar order.
 
-This guide describes the application currently installed in this repository. Modules 01–22 are installed within the commissioning boundaries described here. Their feature catalogue is included in the [module roadmap](module-roadmap.md). See the [Module 18 knowledge bank guide](../module-eighteen.md), [Module 19 reporting guide](../module-nineteen.md), [Module 20 notifications and approvals guide](../module-twenty.md), [Module 21 integration and API guide](../module-twenty-one.md), and [Module 22 security and continuity guide](../module-twenty-two.md) for setup and operational boundaries.
+| Sidebar area | Start here for | Detailed references |
+| --- | --- | --- |
+| [Workspace](../module-one-workspace.md) | Personal dashboard, tasks and comments, approvals, calendars, notifications and profile | [Account and security](../module-two.md), [Approval workflows](../module-twenty.md) |
+| [CRM & Customer Management](../module-two-crm.md) | Capture, import, assign, qualify, segment and convert leads; maintain accounts and contacts | [Lead management](../module-four.md) |
+| [Marketing & Digital Analytics](../top-level-module-twelve-marketing-digital-analytics.md) | Campaigns, landing pages, affiliates, consent, analytics, SEO, ads, connector reports, attribution and executive intelligence | [Marketing and analytics reference](../module-ten.md) |
+| [Social Media Management](../module-three-social-media.md) | Plan posts, track manually logged activity, assign work, approve content and capture social leads | [Lead connector setup](../module-twenty-one.md#social-lead-connector-setup) |
+| [Commercial & Sales](../top-level-module-four-commercial-sales.md) | Opportunities, pipeline, targets, service catalogue, pricing, quotations, contracts, onboarding and renewals | [Sales](../module-five.md), [Contracts and onboarding](../module-six.md) |
+| [Customer Experience](../top-level-module-five-customer-experience.md) | Contact centre, live agent activity, recordings, QA, support tickets, SLA, SMS and feedback | [VitalPBX](../module-seven.md), [Tickets](../module-eight.md), [SMS](../module-nine.md) |
+| [Human Resources](../top-level-module-six-human-resources.md) | Employee records, recruitment, assessments, onboarding, attendance, leave, appraisals, training and self-service | [Employees](../module-eleven.md), [Recruitment](../module-twelve.md), [Appraisals](../module-thirteen.md), [Attendance and leave](../module-fourteen.md) |
+| [Operations & Projects](../top-level-module-seven-operations-projects.md) | Projects, tasks, workstreams, milestones, timesheets, risks, deliverables and reports | [Project delivery](../module-fifteen.md) |
+| [Procurement & Assets](../top-level-module-eight-procurement-assets.md) | Suppliers, requisitions, approvals, purchase orders, receipts, inventory, asset custody, maintenance and disposal | [Purchasing and inventory](../module-seventeen.md) |
+| [Finance](../top-level-module-nine-finance.md) | Billing, payments, credit notes, expenses, budgets, revenue, receivables and reports | [Finance controls](../module-sixteen.md) |
+| [Knowledge & Intelligence](../top-level-module-ten-knowledge-intelligence.md) | Knowledge spaces, articles, documents, AI Search, SharePoint sources, dashboards, reports and exports | [Knowledge Bank](../module-eighteen.md), [Reports and BI](../module-nineteen.md) |
+| [Integration & API Management](../top-level-module-thirteen-integration-api-management.md) | Connector status and setup, integrations registry, API tokens and health history | [Provider and API reference](../module-twenty-one.md) |
+| [Administration](../top-level-module-eleven-administration.md) | Organizations, departments, users, roles, permissions, approvals, settings, audit, backups and monitoring | [System settings](../module-one.md), [Identity](../module-two.md), [Organization structure](../module-three.md), [Automation](../module-twenty.md), [Security and continuity](../module-twenty-two.md) |
 
-The names “superadmin” and “Administrator” refer here to the existing Administrator account/role. This guide contains no account passwords, invitation tokens or integration secrets.
+Module 12 is Marketing & Digital Analytics and Module 13 is Integration & API Management in the numbered sidebar guides. The [module catalogue and roadmap](module-roadmap.md) retains the original requirements and lists the limits of each operating area. The workflows below and the linked guides describe the checked-out application. Provider access, background delivery and deployment settings vary by site.
 
 ### Forms and consistent entry
 
@@ -33,36 +45,17 @@ Every workspace area now shares one interface layer, so the same element looks t
 
 Tables keep their action buttons compact and scroll sideways when a list is wider than the screen. Long tables are paged, so a screen never silently stops at an arbitrary row limit: page links appear below the table, each list keeps its own page position when a screen shows several tables, and the page size you choose in **Preferences** applies everywhere. On narrow screens metric tiles reduce to two columns, control groups stack, wide tables and the project Gantt chart scroll horizontally instead of squeezing their columns, and the manual's contents panel moves above the text. When you print a page — including this user manual — navigation, sidebars and the contents panel are omitted so only the document body is printed.
 
-## Contents
+## Start by role
 
-
-1. [Getting started and navigation](#getting-started-and-navigation)
-2. [Roles and access](#roles-and-access)
-3. [Module 01 — System administration and configuration](#module-01--system-administration-and-configuration)
-4. [Module 02 — Identity, users, roles and permissions](#module-02--identity-users-roles-and-permissions)
-5. [Module 03 — Organization, departments and branches](#module-03--organization-departments-and-branches)
-6. [Module 04 — Current CRM lead workflows](#module-04--crm-and-lead-management)
-7. [Module 05 — Sales pipeline and opportunities](#module-05--sales-pipeline-and-opportunities)
-8. [Module 06 — Quotations, contracts and client onboarding](#module-06--quotations-contracts-and-client-onboarding)
-9. [Module 07 — Contact centre and VitalPBX](#module-07--contact-centre-and-vitalpbx)
-10. [Module 08 — Customer support and ticketing](#module-08--customer-support-and-ticketing)
-11. [Module 09 — SMS and communication management](#module-09--sms-and-communication-management)
-12. [Module 10 — Marketing campaigns and lead generation](#module-10--marketing-campaigns-and-lead-generation)
-13. [Module 11 — Human resources and employee records](#module-11--human-resources-and-employee-records)
-14. [Module 16 — Finance and revenue](#module-16--finance-and-revenue)
-15. [Module 17 — Procurement, assets and inventory](#module-17--procurement-assets-and-inventory)
-16. [Module 18 — Knowledge bank and AI search](#module-18--knowledge-bank-and-ai-search)
-17. [Module 19 — Reports, dashboards and business intelligence](#module-19--reports-dashboards-and-business-intelligence)
-18. [Module 20 — Notifications, approvals and automation](../module-twenty.md)
-19. [Module 21 — Integration and API management](../module-twenty-one.md)
-20. [Module 22 — Security, audit, backup and monitoring](../module-twenty-two.md)
-21. [Daily and periodic routines](#daily-and-periodic-routines)
-22. [Troubleshooting](#troubleshooting)
-23. [Administrator setup checklist](#administrator-setup-checklist)
-24. [Glossary](#glossary)
-25. [Privacy policy and terms of service](#privacy-policy-and-terms-of-service)
-26. [Technical and commissioning notes](#technical-and-commissioning-notes)
-
+| Your work | First places to open |
+| --- | --- |
+| Staff member | **Workspace → My Dashboard**, then **My Tasks** and **Notifications**. Use **My Profile** and the account menu for personal settings. |
+| Reviewer or supervisor | Check **My Approvals** for workflow requests, **My access reviews** for access recertification, and the source module for approvals such as quotes, leave, purchases or invoices. |
+| Sales or marketing | Confirm the active organization, then work from CRM **Follow-ups**, Commercial **Pipeline** or Marketing **Campaigns**. |
+| Customer service | Check **Tickets**, **SLA**, and **Contact Centre** for assigned work. |
+| Staff with an HR record | Open **Human Resources → Self-Service** for permitted attendance, leave and timesheet actions. |
+| Finance, procurement or project owner | Start with your module dashboard and open the queue where the record is managed. Review status, currency, dates and the approving role before committing the next action. |
+| Administrator | Open **Administration → Users & access**, **Settings**, or **Backup & Monitoring**. Use **Integration & API Management** for supported connector setup. |
 
 ## Getting started and navigation
 
@@ -73,7 +66,7 @@ Tables keep their action buttons compact and scroll sideways when a list is wide
 3. If your account already has an authenticator, complete the challenge with a current authenticator code or an unused recovery code.
 4. If enrollment is required, follow the setup in [My security](#my-security-authenticator-password-and-sessions).
 
-Mandatory authenticator enrollment and Microsoft sign-in are currently disabled by the operator's development settings. Disabling mandatory enrollment does not remove an existing authenticator. Existing passwords are unchanged.
+Authenticator enrollment can be required by site policy or role. Microsoft sign-in appears when the deployment has enabled it. Staff already enrolled in authenticator verification continue to use it.
 
 New staff normally receive an email invitation. Open that link, enter and confirm a new password, and submit the form. Invitations expire after 48 hours and can be used once. Ask an administrator to resend an expired invitation. Use **Forgot password** on the login screen to request a password-reset link; the response intentionally does not reveal whether an email address exists.
 
@@ -81,7 +74,7 @@ The sign-in footer links to the [privacy policy](#privacy-policy-and-terms-of-se
 
 ### Use the workspace
 
-- **Overview** is the dashboard. It opens with your greeting and your own task, approval, calendar and notification totals, followed by module panels, quick actions and recent activity. Lead totals, pipeline, follow-ups and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
+- **Workspace → My Dashboard** is the personal dashboard. It opens with your greeting and your own task, approval, calendar and notification totals, followed by module panels, quick actions and recent activity. Lead totals, pipeline, follow-ups and shortcuts depend on your access and enabled modules. They are not organization-wide figures unless your scope permits it.
 - The dark sidebar groups pages under Workspace, CRM & Customer Management, Marketing & Digital Analytics, Social Media Management, Commercial & Sales, Customer Experience, Human Resources, Operations & Projects, Procurement & Assets, Finance, Knowledge & Intelligence, Integration & API Management and Administration. **Marketing & Digital Analytics** holds the campaign workspace, the read-only **Website & App Analytics** dashboard, the **Reports & sync health** page for saved GA4 reports, exports, delivery schedules and sync health, the read-only **Search & SEO** screen, the read-only **Advertising** performance screen, the read-only **Connector Insights** dashboards that summarise the stored figures of every measurement connector group, the read-only **Attribution** board and the **Executive Dashboard** with its targets, alerts, AI insights and briefings. **Integration & API Management** sits directly above **Administration** and is the only place connector and API integration settings live: status, connector setup, registry, API tokens and health history each open on a separate page, with links shown according to your permissions.
 - Click a group heading to expand it. Other groups collapse automatically; the current section opens on page load.
 - On desktop, use the top-left menu button to switch between the full sidebar and the icon rail. The browser remembers that preference. Hover over a compact icon to see its label.
@@ -124,11 +117,11 @@ Permissions answer **what you may do**. Membership scope answers **which records
 | Department | Leads accessible through the selected department membership |
 | Organization | Leads throughout the permitted organization |
 
-A role name, permission definition, position or future-module entry does not mean that an unimplemented business workflow exists. Contact an administrator when an action or record you need is unavailable.
+When you need access, give the administrator the action, organization and record type so they can check the corresponding permission and scope.
 
 ## Module 01 — System administration and configuration
 
-**Who:** Administrator. **Open:** Administration → **System configuration**.
+**Who:** Administrator. **Open:** Administration → **Settings** (the **System configuration** page).
 
 ### General settings
 
@@ -279,7 +272,7 @@ Inspect device, IP, sign-in method and last-seen information under **Active sess
 
 ### Microsoft sign-in and email
 
-Open **SSO & email** to inspect configuration status. Microsoft sign-in is intentionally disabled until the operator configures its secret, exact registered callback and user identity links. When enabled, users must have explicit Entra tenant/object-ID links; matching email addresses alone do not link accounts or create users. Local MFA still applies to enrolled accounts.
+Open **SSO & email** to inspect configuration status. Microsoft sign-in requires the operator to configure the provider application, exact registered callback and user identity links. When enabled, users must have explicit Entra tenant/object-ID links; matching email addresses alone do not link accounts or create users. Local MFA still applies to enrolled accounts.
 
 SMTP is configured, but real invitation/reset delivery must be accepted with the operator. A configured status is not proof of delivery. Connection settings belong in `.env`; do not paste secrets into this guide or audit notes.
 
@@ -317,7 +310,7 @@ Administrators open **Audit activity** for login attempts and identity changes. 
 
 ## Module 03 — Organization, departments and branches
 
-**Open:** Workspace → **Organization structure**. Administrators maintain records. Staff can view organizations in which they have active membership.
+**Open:** Administration → **Organization**. Administrators maintain records. Staff can view organizations in which they have active membership.
 
 ### Recommended setup order
 
@@ -402,7 +395,7 @@ Structure changes are audited under **System configuration → Audit history**.
 
 The CRM and Customer Management top-level menu now brings these lead workflows together with account and contact directories, source management, saved segments, qualification queues, interactions, follow-ups and conversion. See the [Top-Level Module 2 guide](../module-two-crm.md) for the complete menu and local setup.
 
-**Status:** Installed. Open Commercial → **CRM leads**. All lead lists, reports, imports, duplicate candidates and actions use your active organization and record-access scope.
+**Status:** Installed. Open CRM & Customer Management → **Leads**. All lead lists, reports, imports, duplicate candidates and actions use your active organization and record-access scope.
 
 Facebook Lead Ads submissions can be imported automatically after an Administrator configures the Meta app and an authorized user connects a Page to its ERP organization. Google Ads Lead Form submissions can be imported through a configured Google webhook, and WhatsApp Business creates one CRM lead on a contact's first inbound message for each mapped number. LinkedIn Lead Sync and Snapchat Lead Ads can also create CRM leads after their provider credentials and webhook subscriptions are configured. Open **Administration → Integration & API Management → Connector settings** and select a connector card to open its setup dialog. Every Page, webhook, number, account and form connection has **Disable connection** and **Enable connection** actions: disabling keeps the saved credentials, mapping and captured leads but stops new provider activity for that connection, while **Remove** still deletes it permanently. Connectors are grouped into Lead Capture, CRM Import, Analytics & Reporting, SEO & Web Performance, Advertising, Social & Media Analytics, and Platform & API; administrators can grant role-specific view and manage permissions under **Administration → Roles and Permissions**. Shared app credentials remain super-administrator-only. The **Lead capture connectors** tab in Social Media Management opens Connector settings directly. In **Analytics & Reporting**, Google Analytics 4 properties and Google Search Console properties are separate cards: a Search Console row stores one exact property identifier, verifies read-only access for the connected Google user, and can be disabled, re-enabled or removed like any other connection. Provider setup, HTTPS requirements, and limitations are described in the [Integration & API guide](../module-twenty-one.md#disabling-a-connection-without-deleting-it) and the [Social Media Management guide](../module-three-social-media.md). None of these imports automatically grants email or SMS marketing consent. The figures returned by the read-only measurement connectors are also summarised outside this settings page, on **Marketing & Digital Analytics → Connector Insights**, and each connector dialog links to its own board.
 
@@ -459,7 +452,7 @@ Open **Reports** for lead totals by source and status, conversion rate, ageing b
 
 ## Module 05 — Sales pipeline and opportunities
 
-**Status:** Installed. Open Commercial → **Sales pipeline**. Records, forecasts and reports are restricted to your active organization and opportunity access scope.
+**Status:** Installed. Open Commercial & Sales → **Opportunities** or **Pipeline**. Records, forecasts and reports are restricted to your active organization and opportunity access scope.
 
 ### Configure the sales catalog
 
@@ -483,7 +476,7 @@ On an opportunity, submit the discount percentage or nonstandard terms with a ju
 
 ### Forecasts and reports
 
-Open **Forecast & reports** for stage totals, weighted open value, win rate, average won-deal sales cycle and person/team target attainment. CSV export respects the same access scope. A weekly scheduler captures dated opportunity forecasts. Forecast accuracy compares the last available weighted forecast captured before a month begins with Won value recorded for that month; it will show **Collecting** until a completed month has a preceding snapshot.
+Open **Commercial Reports** for stage totals, weighted open value, win rate, average won-deal sales cycle and person/team target attainment. CSV export respects the same access scope. A weekly scheduler captures dated opportunity forecasts. Forecast accuracy compares the last available weighted forecast captured before a month begins with Won value recorded for that month; it will show **Collecting** until a completed month has a preceding snapshot.
 
 ### Setup and access boundaries
 
@@ -493,7 +486,7 @@ The host must run Laravel's scheduler for weekly forecast snapshots and 15-minut
 
 ## Module 06 — Quotations, contracts and client onboarding
 
-**Status:** Installed. Open Commercial → **Quotes & contracts**. Access follows your active organization and opportunity data scope. See the [Module 06 operations guide](../module-six.md).
+**Status:** Installed. Open Commercial & Sales → **Quotations** or **Contracts**. Access follows your active organization and opportunity data scope. See the [Module 06 operations guide](../module-six.md).
 
 Create a quotation from an opportunity. Add fixed, recurring, usage-based or negotiated pricing lines, then submit the draft with a justification for independent approval. Approved and rejected quotes are preserved; make changes by creating a new version. Use **Print / Save PDF** for a customer-ready quote.
 
@@ -503,7 +496,7 @@ The system sends renewal reminders for active contracts within 30 days and lets 
 
 ## Module 07 — Contact centre and VitalPBX
 
-**Status:** Installed. Open Operations → **Contact centre**. Records and matching are scoped to the active organization.
+**Status:** Installed. Open Customer Experience → **Contact Centre**. Records and matching are scoped to the active organization.
 
 The screen provides call and queue summaries, inbound/outbound/missed/abandoned call logging, customer matching by phone, disposition notes and follow-up time, agent extension mappings, agent availability, QA forms and 0–5 evaluation scoring. `calls.view` grants view access; `calls.disposition` allows call logging and disposition; `calls.configure` manages PBX profiles and mappings; `calls.qa.manage` manages QA; and `calls.recordings.view` grants access to recording references and playback. Administrator receives all permissions; Support gets view/disposition; Operations gets view/disposition/supervise. Review role assignments before use.
 
@@ -523,7 +516,7 @@ Use **Log call** to enter the event and number details. The ERP attempts an exac
 
 ## Module 08 — Customer support and ticketing
 
-**Status:** Installed. Open Operations → **Support tickets**. Access is scoped to the active organization and controlled by `tickets.*` permissions.
+**Status:** Installed. Open Customer Experience → **Tickets**. Access is scoped to the active organization and controlled by `tickets.*` permissions.
 
 Create a ticket with requester details, category, priority, related CRM contact/account, or a call record. Assign a team and agent, update the lifecycle (open, assigned, in progress, waiting, resolved, closed), and add customer-visible replies or internal notes. Attachments are stored on the private local disk and downloaded only by authorized organization members or through the ticket's customer portal link.
 
@@ -541,7 +534,7 @@ Laravel email attempts and successful sends are recorded in `storage/logs/email.
 
 ## Module 09 — SMS and communication management
 
-**Status:** Installed locally. Open Operations → **SMS centre**. The active Administrator/superadmin has all SMS permissions. Other roles have only their configured grants; assign sending, campaign management, consent administration and template management to the staff responsible through Administration → Roles & Permissions.
+**Status:** Installed locally. Open Customer Experience → **SMS**. The active Administrator/superadmin has all SMS permissions. Other roles have only their configured grants; assign sending, campaign management, consent administration and template management to the staff responsible through Administration → Roles & Permissions.
 
 Configure the local `.env` using the TXTConnect API key and an approved sender ID:
 
@@ -591,7 +584,7 @@ The module does not send campaign email or SMS, customize landing-page layout, c
 
 ## Module 11 — Human resources and employee records
 
-**Status:** Installed locally. Open Human Resources → **Employee directory**. The Human Resources role receives the Module 11 permissions when `IdentitySeeder` runs. The active Administrator/superadmin can also access all HR functions. Other roles must be assigned `hr.view` and only the management permissions they need.
+**Status:** Installed locally. Open Human Resources → **Employees**. The Human Resources role receives the Module 11 permissions when `IdentitySeeder` runs. The active Administrator/superadmin can also access all HR functions. Other roles must be assigned `hr.view` and only the management permissions they need.
 
 The directory is scoped to an organization. Create an employee record with an employee number, employment type/status, work contact details and assignment. Link an ERP account only when the employee is an active member of that organization. Department, team, branch, position and manager are stored as HR assignments; maintain the separate Organization structure membership when you need those values to govern ERP access.
 
@@ -605,7 +598,7 @@ The application encrypts HR restricted fields and uploaded files using `APP_KEY`
 
 ## Module 12 — Recruitment and assessments
 
-**Status:** Installed locally. Open Human Resources → **Recruitment & assessments**. The Human Resources role receives candidate, interview, assessment, offer-management and hiring permissions when `IdentitySeeder` runs. Requisition approval and offer approval are separate grants. Assign `recruitment.view` and `recruitment.applications.view` with `recruitment.requisitions.approve` or `recruitment.offers.approve` to the appropriate independent approvers.
+**Status:** Installed locally. Open Human Resources → **Recruitment** or **Assessments**. The Human Resources role receives candidate, interview, assessment, offer-management and hiring permissions when `IdentitySeeder` runs. Requisition approval and offer approval are separate grants. Assign `recruitment.view` and `recruitment.applications.view` with `recruitment.requisitions.approve` or `recruitment.offers.approve` to the appropriate independent approvers.
 
 Submit and approve a hiring requisition before creating a vacancy. Publish the vacancy to make its public careers page available. Applicants must agree to the recruitment use notice; candidate profile details and resumes are stored encrypted. Recruiters with `recruitment.applications.view` can review applicants and resumes; `recruitment.applications.manage` permits stage changes and screening notes.
 
@@ -617,7 +610,7 @@ Candidate data is encrypted using `APP_KEY`. The system records consent but does
 
 ## Module 13 — Performance management and appraisals
 
-**Status:** Installed locally. Open Human Resources → **Performance & appraisals**. The Human Resources role receives cycle viewing, self and manager review, KPI, feedback, plan, and reporting permissions from `IdentitySeeder`. Cycle management is a separate grant; calibration and final approval are independent permissions that should be assigned to different authorized reviewers. The superadmin has access to all module actions.
+**Status:** Installed locally. Open Human Resources → **Appraisals**. The Human Resources role receives cycle viewing, self and manager review, KPI, feedback, plan, and reporting permissions from `IdentitySeeder`. Cycle management is a separate grant; calibration and final approval are independent permissions that should be assigned to different authorized reviewers. The superadmin has access to all module actions.
 
 Create a monthly, quarterly, biannual or annual cycle and set goal/competency weights that total 100%. Open the cycle to create reviews for active HR employees and capture the current manager assignment. Each employee account must be linked to an active employee record to submit their own appraisal. The employee submits a narrative, 0–100 self score, competency ratings and up to three SMART goals in the form. The assigned manager reviews submitted goals, assigns attainment scores and writes a manager assessment. The application calculates a weighted goal/competency score using the cycle weights.
 
@@ -629,17 +622,17 @@ The current screens provide a starter KPI library, up to three self-appraisal go
 
 ## Module 14 — Attendance, leave and employee self-service
 
-**Status:** Installed locally. Open Human Resources → **Attendance & leave**. Staff with `attendance.self` see their own attendance, leave balance, leave request, timesheet and 360-degree self-service links. Add `attendance.clock` for clock-in/out. Human Resources receives organization-wide attendance management, leave-balance, shift, approval and reporting permissions through `IdentitySeeder`; superadmin can access all actions. Direct managers may review their linked reports when assigned `attendance.view`; approval also requires `attendance.approve` or `attendance.manage` for organization-wide review.
+**Status:** Installed locally. Open Human Resources → **Attendance**, **Leave** or **Self-Service**. Staff with `attendance.self` see their own attendance, leave balance, leave request, timesheet and 360-degree self-service links. Add `attendance.clock` for clock-in/out. Human Resources receives organization-wide attendance management, leave-balance, shift, approval and reporting permissions through `IdentitySeeder`; superadmin can access all actions. Direct managers may review their linked reports when assigned `attendance.view`; approval also requires `attendance.approve` or `attendance.manage` for organization-wide review.
 
 Create leave types, configure an employee's yearly entitlement/carryover/adjustment, add organization holidays, and create weekly shift schedules with grace periods. Active, linked employees can clock in and out once each day. The system records late arrival against an assigned shift and records a schedule exception when clocking in on an unscheduled weekday. HR can enter or correct attendance, including absence and exception statuses.
 
-Employees submit leave requests and timesheet entries. Leave day calculations count weekdays and exclude holidays entered for the organization; requests cannot overlap pending or approved leave, span calendar years, or exceed the available balance. Approval-required leave types wait for a manager/HR decision; types configured without approval are auto-approved. Staff may cancel pending leave and timesheet submissions. Manager/HR decisions are audited. Project task time is tracked separately in Module 15.
+Employees submit leave requests and timesheet entries. Leave day calculations count weekdays and exclude holidays entered for the organization; requests cannot overlap pending or approved leave, span calendar years, or exceed the available balance. An approval-required leave request stays pending until one eligible manager or HR approver approves or rejects it in **Leave**. The employee cannot approve their own request. Leave types configured without approval are approved on submission. Approved requests count against the available balance. Staff may cancel pending leave or submitted timesheets. Manager/HR decisions are audited. Project task time is tracked separately in Module 15.
 
 The module does not automatically generate absence records, accrue balances, restore employees' HR status after leave, schedule shifts on a rotating pattern, import a Ghana holiday feed, send reminders, or enforce payroll/overtime rules. Configure company entitlements, the holiday calendar, shift policy and retention rules with HR before production use. See the [Module 14 attendance guide](../module-fourteen.md).
 
 ## Module 15 — Projects, tasks and team productivity
 
-**Status:** Installed locally. Open Operations & Projects → **Projects & tasks**. Access is organization scoped. `projects.view` permits viewing assigned/member projects, `projects.manage` creates projects and workstreams, `projects.tasks.manage` creates work and dependencies, `projects.tasks.assign` permits assigning other users, `projects.approve` signs off deliverables/milestones, `projects.comments` enables collaboration, `projects.attachments` controls encrypted private files, `projects.time.manage` permits broader time entry, `projects.risks.manage` records issues/risks, and `projects.reports.view` provides organization-level summaries. Administrator receives all permissions; Operations receives core project/task/collaboration/time/report access. Review role grants before use.
+**Status:** Installed locally. Open Operations & Projects → **Projects**. Access is organization scoped. `projects.view` permits viewing assigned/member projects, `projects.manage` creates projects and workstreams, `projects.tasks.manage` creates work and dependencies, `projects.tasks.assign` permits assigning other users, `projects.approve` signs off deliverables/milestones, `projects.comments` enables collaboration, `projects.attachments` controls encrypted private files, `projects.time.manage` permits broader time entry, `projects.risks.manage` records issues/risks, and `projects.reports.view` provides organization-level summaries. Administrator receives all permissions; Operations receives core project/task/collaboration/time/report access. Review role grants before use.
 
 Create a project with an owner, client, budget and dates. Add team members and workstreams, then create top-level tasks or subtasks with an owner, priority, status, start and due dates, and estimate. Every assigned task sends its owner an in-app notification and an email when they have an email address and mail delivery is configured, including when the creator assigns the task to themself. Use the **Kanban**, **List** and **Gantt chart** switcher on the project page to change views; your selection is kept in the URL. Kanban groups tasks by status. List shows task schedule and dependencies and lets permitted users update task status, priority and dates. Gantt plots dated tasks and milestones across the project timeline; tasks without dates are marked as unplanned. Dependencies are shown by task but are not drawn as connector arrows. Dependencies identify prerequisite tasks and cycles are rejected. Deliverable tasks require approval before completion; a user with `projects.approve` signs off. Milestones can also be marked as requiring approval.
 
@@ -651,9 +644,9 @@ The module does not include client billing, automatic dependency-based schedulin
 
 In the supplied top-level menu, Finance is **Module 9**. The top-level implementation and operating boundaries are documented in the [Module 9 Finance guide](../top-level-module-nine-finance.md).
 
-**Status:** Installed locally. Open Finance → **Finance & billing**. All data and number sequences are scoped to the active organization. Administrator/superadmin has all module access; the Finance role has invoice, payment, credit, expense, budget, tax, approval-limit and report permissions. Users can submit their own expense claims without broad finance access. Check organization membership and assigned roles before use.
+**Status:** Installed locally. Open Finance → **Dashboard**. All data and number sequences are scoped to the active organization. Administrator/superadmin has all module access; the Finance role has invoice, payment, credit, expense, budget, tax, approval-limit and report permissions. Users can submit their own expense claims without broad finance access. Check organization membership and assigned roles before use.
 
-Create an invoice draft with a customer, dates, currency, service/department and up to three line items in the page form. Each line can use an active organization tax code. The current UI computes a flat percentage tax, either included in or added to price. Add more than three lines only by extending the form; the endpoint currently accepts up to 25. Submit the draft for independent approval. The requester cannot approve their own invoice. Configured limits apply by approver role and currency; when limits exist, an approver needs a matching role limit. Issue approved invoices to start receivables tracking. The module does not email invoices or create invoice PDFs.
+Create an invoice draft with a customer, dates, currency and the applicable service or department. Use **Add line** for up to 25 line items. Choose an active tax code per taxable line. Tax is added to or included in the price according to the selected code. Submit the draft for independent approval. The requester cannot approve their own invoice. Configured limits apply by approver role and currency; when limits exist, an approver needs a matching role limit. Issue approved invoices to start receivables tracking. The module does not email invoices or create invoice PDFs.
 
 Record receipts against a single issued invoice. The amount cannot exceed its open balance and updates the invoice to part paid or paid. After checking a receipt against your bank/payment statement, mark it reconciled and store the statement reference. This does not import a bank feed or match transactions automatically. Create credit notes against the unpaid balance of an issued invoice; an independent approver may approve and issue them. Reversals of already-paid balances/refunds are not supported.
 
@@ -665,7 +658,7 @@ Recurring schedules can be weekly, monthly, quarterly or yearly. The scheduled d
 
 ## Module 17 — Procurement, assets and inventory
 
-**Status:** Installed locally. Open Operations &amp; Projects → **Procurement, assets &amp; inventory**. Records are scoped to the active organization. The Administrator role has all module permissions; the Procurement role can submit and review purchasing, receive goods, manage stock and maintain assets. Assign the minimum role permissions needed for each user.
+**Status:** Installed locally. Open Procurement & Assets → **Procurement Dashboard**. Records are scoped to the active organization. The Administrator role has all module permissions; the Procurement role can submit and review purchasing, receive goods, manage stock and maintain assets. Assign the minimum role permissions needed for each user.
 
 The dashboard is an oversight screen: it lists requisitions awaiting approval, purchase orders awaiting receipt, stock at or below reorder level and disposals awaiting a decision, plus spend by currency. Each queue links to the submenu that owns the records, so supplier, order, stock and asset details are entered where they belong instead of on the dashboard.
 
@@ -683,15 +676,30 @@ The spend summary on the dashboard groups purchase orders by currency. **Boundar
 
 In the supplied top-level menu, Knowledge & Intelligence is **Module 10**. The top-level menu and implementation boundaries are documented in the [Module 10 guide](../top-level-module-ten-knowledge-intelligence.md).
 
-**Status:** Installed locally. Open **Knowledge & Intelligence → Knowledge Bank & AI Search**. The module stores organization-scoped knowledge spaces, reviewed articles and private documents. Search returns published articles from spaces you can access. See the [Module 18 guide](../module-eighteen.md) for permission setup, AI and SharePoint configuration, and operational limits.
+**Status:** Installed locally. Open **Knowledge & Intelligence → Knowledge Bank**. The module stores organization-scoped knowledge spaces, reviewed articles and private documents. Search returns published articles from spaces you can access. See the [Module 18 guide](../module-eighteen.md) for permission setup, AI and SharePoint configuration, and operational limits.
 
 Create a knowledge space, write an article, and submit it for review. A different reviewer must approve it and a separate publisher must publish it. Upload PDF, Word or text documents to an article; the app stores files privately and indexes extracted text when server tools support it. Optional AI answers and Microsoft 365 SharePoint browsing/sync require administrator configuration. SharePoint app credentials are managed in **Integration & API Management → Connectors**. Users with `knowledge.sync.manage` can browse and download from mapped folders using the configured app-only SharePoint grant; this is not limited by each user's own Microsoft account permissions. Synced content remains unpublished until it passes the local review workflow.
 
 ## Module 19 — Reports, dashboards and business intelligence
 
-**Status:** Installed locally. Open Workspace → **Reports & Insights**. Summary cards, KPI definitions, custom reports, CSV export and print output use organization-scoped data and source-level report permissions. See the [Module 19 guide](../module-nineteen.md) for setup, permission names, schedules and limits.
+**Status:** Installed locally. Open Knowledge & Intelligence → **Executive Dashboards**, **Custom Reports**, **Scheduled Reports** or **Exports**. Summary cards, KPI definitions, custom reports, CSV export and print output use organization-scoped data and source-level report permissions. See the [Module 19 guide](../module-nineteen.md) for setup, permission names, schedules and limits.
 
 Custom reports support approved fields, grouping, measures and filters. CSV files open in spreadsheet applications; native XLSX is not included. Browser print can save a PDF. Schedule definitions can be saved and paused, but automated scheduled email delivery is inactive pending approval for sending cross-module report data outside the ERP.
+
+## Social media planning and lead capture
+
+Use **Social Media Management** to plan content, add private assets, record social interactions, assign owners, and review posts internally. Lead connectors can bring supported inbound submissions into CRM. Post approval and response notes remain inside the ERP. Open the [Social Media Management guide](../module-three-social-media.md) for the full menu and procedures.
+
+## External journeys
+
+| Audience | How they enter | What staff check |
+| --- | --- | --- |
+| New staff member | Opens the invitation sent by an administrator and sets a password | Confirm active organization and role after activation. |
+| Campaign visitor | Opens a published landing page for an active campaign | Review the new lead in CRM and confirm source, campaign and contact preference. |
+| Support requester | Submits the organization's public support form, then opens the private ticket access link | Use public replies for requester communication and internal notes for staff discussion. |
+| Job applicant | Applies from a published vacancy. Assigned candidates use separate assessment and offer response links. | Review the application, assessment result or offer response in Recruitment. |
+| Client contact | Uses access issued from an active contract | Check which onboarding items and files are marked client-visible before issuing access. |
+| Employee receiving an asset | Opens **My asset custody** from the assignment notification | Verify the tag, location and condition before acknowledging custody. |
 
 ## Modules 20–22 — Cross-cutting operations
 
@@ -727,7 +735,7 @@ Modules 20–22 are installed locally. Follow their respective [Module 20](../mo
 | Allocation rejected | Use distinct active centres in the same organization; enter up to two decimal places; total exactly 100% |
 | Import rejected | Check file format/limits, headers, mapping, category/code/label, country parents and active values; generate a fresh preview |
 | Review cannot complete | Record every decision; refresh stale snapshots and decide again; confirm an active Administrator will remain |
-| Microsoft sign-in unavailable | It is currently disabled; operator must configure/accept the external integration before enabling it |
+| Microsoft sign-in unavailable | Ask the operator to check whether Microsoft sign-in is enabled and your ERP account is linked to the correct Microsoft identity |
 | Maintenance message | Wait for the announced window; an administrator can access recovery configuration |
 | Expired session / 419 | Reload the page, sign in if needed, then retry from a fresh form; do not blindly resubmit irreversible actions |
 | Forbidden / 403 | Ask an administrator to review authorization; changing the URL does not grant access |
@@ -783,7 +791,7 @@ Two legal documents are published with the application and are readable without 
 
 Both pages have a sticky "On this page" contents list, a link to the other document, and a print stylesheet that strips the shell so the page can be filed or attached to a contract. Links to both appear in the sign-in footer, the workspace footer, the top-right account menu and on each other.
 
-Administrators keep the wording accurate through the settings the pages read live: **Module 01 → General settings → Company name** and **Company email**. The company name fills every `{{company}}` placeholder; the company email fills `{{contact}}`. When no company email is set, the pages tell readers to contact their organization administrator instead, so do not leave it blank on a live system. The "Last updated" date comes from the maintained file rather than a manual edit.
+Administrators keep the wording accurate through the settings the pages read live: **Administration → Settings → General** under **Company name** and **Contact email**. The company name fills every `{{company}}` placeholder; the company email fills `{{contact}}`. When no company email is set, the pages tell readers to contact their organization administrator instead, so do not leave it blank on a live system. The "Last updated" date comes from the maintained file rather than a manual edit.
 
 The wording lives in `docs/legal/privacy-policy.md` and `docs/legal/terms-of-service.md`, rendered by the application. Review both when a module, connector, retention rule, permission model or hosting arrangement changes, and ask the organization's legal adviser to confirm jurisdiction-specific wording — the supplied text describes how the software behaves and does not replace legal review. Do not add credentials, API keys or personal records to these files.
 
@@ -791,10 +799,10 @@ The wording lives in `docs/legal/privacy-policy.md` and `docs/legal/terms-of-ser
 
 Operators, rather than everyday users, maintain `.env`, application deployment, database access and background services. Administrator account credentials remain in the database; connection secrets remain in environment configuration.
 
-Current development choices are `IDENTITY_MFA_REQUIRED=false` and `ENTRA_ENABLED=false`. Already enrolled authenticators still protect sign-in. Microsoft connection IDs/secret, callback and SMTP settings are configurable in `.env`; clear Laravel's configuration cache after approved changes. Do not publish `.env` or put its secrets in documentation.
+MFA enrollment requirements and Microsoft sign-in are deployment settings. Already enrolled authenticators still protect sign-in. Operators can verify mail and Microsoft sign-in configuration status from the identity administration area.
 
 Run host scheduler/queue services when commissioning, verify real mail delivery and Microsoft tenant authentication, and arrange backups/restore checks and business acceptance. Application installation alone does not certify those operations. Existing credentials must be preserved; never run `migrate:fresh` against the existing installation.
 
-Further implementation references: [installation review](../module-installation-review.md), [Module 01](../module-one.md), [Module 02](../module-two.md), [Module 03](../module-three.md), [Module 04](../module-four.md), [Module 05](../module-five.md), [Module 06](../module-six.md), [Module 07](../module-seven.md), [top-level Module 4 — Commercial & Sales](../top-level-module-four-commercial-sales.md), [top-level Module 5 — Customer Experience](../top-level-module-five-customer-experience.md), [top-level Module 12 — Marketing & Digital Analytics](../top-level-module-twelve-marketing-digital-analytics.md), [top-level Module 13 — Integration & API Management](../top-level-module-thirteen-integration-api-management.md), and [module roadmap](module-roadmap.md).
+Use the [module directory](#find-your-module) for operating procedures and the [module roadmap](module-roadmap.md) for requirements references.
 
 **Guide maintenance:** update this guide and its roadmap when modules, labels, permissions, limits or external configuration change. It reflects repository behavior at the edition date, not a guarantee that all future specification requirements are implemented.

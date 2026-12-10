@@ -20,7 +20,7 @@ Set `TXTCONNECT_UNICODE=1` to match the supplied working Postman request; use `0
 
 The permission names are `sms.view`, `sms.send`, `sms.manage`, `sms.consent.manage` and `sms.campaigns.manage`. The active Administrator role is the application superadmin and has all registered permissions. Other roles receive only their configured grants; assign SMS sending, campaign, consent and template permissions only to the staff responsible for them.
 
-Open Operations → SMS centre. Record each recipient's explicit opt-in and evidence source before sending. The active organization and opt-in record are checked again for each message/campaign. Opt-out records block future sends. Enter phone numbers in international format. The ERP does not infer consent from CRM data or automatically import CRM contacts.
+Open **Customer Experience → SMS**. Record each recipient's explicit opt-in and evidence source before sending. The active organization and opt-in record are checked again for each message/campaign. Opt-out records block future sends. Enter phone numbers in international format. The ERP does not infer consent from CRM data or automatically import CRM contacts.
 
 Templates are organization-specific and categorized as transactional or campaign. A single transactional message can be linked to a CRM contact or support ticket. Campaigns accept up to 5,000 entered numbers, reject the entire submission if any number lacks active opt-in, and can be sent immediately or scheduled. Scheduled dispatch runs through `sms:dispatch-scheduled` once per minute.
 

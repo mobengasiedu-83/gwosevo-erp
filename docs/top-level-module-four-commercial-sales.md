@@ -1,19 +1,19 @@
 # Top-level Module 4: Commercial & Sales
 
-This top-level module combines the sales pipeline, quotations, commercial pricing, contract lifecycle, customer onboarding, renewals, campaigns and commercial reporting. The approved submenu sequence is:
+This top-level module combines the sales pipeline, quotations, commercial pricing, contract lifecycle, customer onboarding, renewals, campaigns and commercial reporting. The sidebar shows these destinations in order:
 
 1. Commercial Dashboard
 2. Opportunities
 3. Pipeline
 4. Targets
-5. Service Catalogue
-6. Price Lists
-7. Quotations
-8. Discounts
-9. Contracts
-10. Onboarding
-11. Renewals
-12. Reports
+5. Quotations
+6. Contracts
+7. Onboarding
+8. Renewals
+9. Service Catalogue
+10. Price Lists
+11. Discounts
+12. Commercial Reports
 
 ## Workflows
 
@@ -26,6 +26,16 @@ This top-level module combines the sales pipeline, quotations, commercial pricin
 - **Contracts, onboarding and renewals:** contracts retain private signed-document handling and activation requirements. Dedicated queues show contracts with open onboarding actions and active contracts with renewal dates.
 - **Campaigns:** campaign planning now lives in the **Marketing & Digital Analytics** group as **Marketing Dashboard**. Delivery remains subject to its configured integrations and permissions.
 - **Reports:** the existing organization-scoped commercial forecast and export remain available.
+
+## Take a deal from opportunity to renewal
+
+1. Open **Opportunities** and create a deal or open the one created by CRM conversion. Record the owner, sales stage, value, currency, expected close date and next activity. Use **Pipeline** to review open work by stage.
+2. Use **Service Catalogue** to maintain service lines, packages and the sales stages. In **Price Lists**, propose a currency and effective period with itemised prices. A different authorized reviewer decides on the proposal.
+3. Create a quotation for the opportunity, select current approved pricing where applicable, and add the remaining pricing lines and justification. Submit the draft for review. Use **Discounts** for the applicable approval queue and create a new quote version when revising a decided quote.
+4. Create a contract draft from the approved quotation. Set dates, SLA and deliverables and upload the signed document before activation. Use **Onboarding** to assign checklist items and mark what the client can see. Submit the handover when the checklist is ready and have the receiving approver accept it.
+5. Review **Renewals** and, where appropriate, open the contract and create a renewal opportunity. Use **Targets** and **Commercial Reports** to review forecast, performance and attainment for your permitted scope.
+
+See [Sales pipeline and approvals](module-five.md) and [Quotation, contract and portal procedures](module-six.md).
 
 ## Permissions and setup
 
@@ -40,4 +50,4 @@ No price list, service price, tax rate, discount threshold or campaign content i
 
 ## Current scope limits
 
-The campaign submenu uses the existing campaign planning feature; it does not send outbound messages by itself. Price lists are currency-aware and effective-dated, but the application does not calculate taxes or infer discount limits. Renewals are shown from contract dates and existing notifications; renewal terms require user review.
+Use **Marketing & Digital Analytics → Campaigns** for campaign planning. Price lists are currency-aware and effective-dated, but the application does not calculate taxes or infer discount limits. Renewals are shown from contract dates and existing notifications; renewal terms require user review.
