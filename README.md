@@ -22,6 +22,8 @@ Mandatory MFA enrollment remains disabled using `IDENTITY_MFA_REQUIRED=false`; a
 
 ## Development and verification
 
+Use PHP 8.3 or newer to install the locked Composer dependencies.
+
 ```sh
 composer install
 php artisan migrate

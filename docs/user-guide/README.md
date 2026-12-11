@@ -464,6 +464,8 @@ Open Commercial & Sales → **Quotations** or **Contracts**. Access follows your
 
 Create a quotation from an opportunity. Add fixed, recurring, usage-based or negotiated pricing lines, then submit the draft with a justification for independent approval. Approved and rejected quotes are preserved; make changes by creating a new version. Use **Print / Save PDF** for a customer-ready quote.
 
+If a quotation or price-list proposal returns with validation errors, correct the fields listed in the error notice. The form retains the submitted rows, and you can add more before resubmitting.
+
 Create a contract draft from an approved quote. Add its term, renewal date, SLA, deliverables and approved template, then upload the signed agreement before activating it. Maintain onboarding checklist items and private documents; explicitly mark material client-visible before generating an expiring client link. Handover requires all checklist items complete or approved, and another user must accept it.
 
 The system sends renewal reminders for active contracts within 30 days and lets authorized users create a linked renewal opportunity. Run the host Laravel scheduler daily. The module does not calculate tax, execute electronic signatures, or supply legal contract language or pricing thresholds. Configure company-approved templates, pricing rules and role permissions before live use.
@@ -514,7 +516,7 @@ Open **Customer Experience → SMS**. Sending, managing templates, recording con
 2. Use an active template for the appropriate category or enter the approved message. For a transactional message, optionally link a CRM contact or ticket. Campaigns accept up to 5,000 entered numbers and can be scheduled.
 3. Check message history. **Submitted** means TXTConnect accepted the request. Handset delivery is not tracked. **Failed** messages can be retried manually while consent is active, up to three total attempts.
 
-The operator configures TXTConnect and the approved sender, runs a worker for the `sms` queue, and keeps the scheduler running for scheduled campaigns. See the [SMS setup and reporting guide](../module-nine.md).
+The operator configures TXTConnect and the approved sender, runs a worker for the `sms` queue, and keeps the scheduler running for scheduled campaigns. The ERP Horizon supervisor processes `default` and `sms` when the application queues jobs in Redis. See the [SMS setup and reporting guide](../module-nine.md).
 
 ## Module 10 — Marketing campaigns and lead generation
 
@@ -716,6 +718,7 @@ When escalating, provide the page name, time, active organization, record refere
 
 ## Administrator setup checklist
 
+- Use PHP 8.3 or newer for the ERP runtime and Composer installation.
 - Confirm company profile, branding, presentation time zone, currency and date preferences.
 - Maintain legal entities and operating organizations using real company information.
 - Grant initial manager memberships before selecting management owners.

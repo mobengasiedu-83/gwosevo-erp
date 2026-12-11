@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class QuoteService
 {
+    private const MAX_QUOTE_AMOUNT = 9_999_999_999_999.99;
+
     public function create(Opportunity $opportunity, array $data, User $actor): CommercialQuote
     {
         return DB::transaction(function () use ($opportunity, $data, $actor) {
@@ -26,6 +28,7 @@ class QuoteService
     public function update(CommercialQuote $quote, array $data, User $actor): void
     {
         DB::transaction(function () use ($quote, $data, $actor) {
+            $quote = CommercialQuote::query()->lockForUpdate()->findOrFail($quote->id);
             if ($quote->status !== 'draft') throw ValidationException::withMessages(['quote'=>'Only draft versions can be edited.']);
             $old=$quote->only(['currency','valid_until','notes','discount_percent','subtotal','total']);
             $quote->update(['currency'=>$data['currency'],'valid_until'=>$data['valid_until']??null,'notes'=>$data['notes']??null,'discount_percent'=>$data['discount_percent']??0]);
@@ -65,9 +68,16 @@ class QuoteService
     }
     private function replaceLines(CommercialQuote $quote, array $lines): void
     {
-        $quote->lines()->delete(); $subtotal=0;
+        $quote->lines()->delete();
+        $subtotal = 0;
         foreach ($lines as $line) {
-            $amount=round((float)$line['quantity']*(float)$line['unit_price'],2); $subtotal += $amount;
+            $amount = round((float) $line['quantity'] * (float) $line['unit_price'], 2);
+            $subtotal = round($subtotal + $amount, 2);
+            if ($subtotal > self::MAX_QUOTE_AMOUNT) {
+                throw ValidationException::withMessages([
+                    'lines' => 'The quotation subtotal cannot exceed 9,999,999,999,999.99. Reduce the quantities or unit prices.',
+                ]);
+            }
             $quote->lines()->create([...$line,'line_total'=>$amount]);
         }
         $total=round($subtotal*(1-(float)$quote->discount_percent/100),2);

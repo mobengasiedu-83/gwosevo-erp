@@ -35,6 +35,10 @@ This top-level module combines the sales pipeline, quotations, commercial pricin
 4. Create a contract draft from the approved quotation. Set dates, SLA and deliverables and upload the signed document before activation. Use **Onboarding** to assign checklist items and mark what the client can see. Submit the handover when the checklist is ready and have the receiving approver accept it.
 5. Review **Renewals** and, where appropriate, open the contract and create a renewal opportunity. Use **Targets** and **Commercial Reports** to review forecast, performance and attainment for your permitted scope.
 
+When validation returns you to a quotation or price-list proposal, the submitted rows remain in the form. After correcting the validation errors, use **Add line** or **Add item** to add rows before resubmitting.
+
+The quotation subtotal is limited to 9,999,999,999,999.99 in the selected currency. If the form flags the subtotal, reduce the quantities or unit prices before saving.
+
 See [Sales pipeline and approvals](module-five.md) and [Quotation, contract and portal procedures](module-six.md).
 
 ## Permissions and setup

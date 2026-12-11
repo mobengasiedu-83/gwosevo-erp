@@ -42,6 +42,8 @@ See [System configuration](module-one.md), [User and role administration](module
 
 ## Commissioning boundaries
 
+Use PHP 8.3 or newer for the ERP runtime and Composer installation.
+
 The supplied decision register marks module ownership, user roles, required data, approval behavior, notifications and integration dependencies for confirmation. The current workflows provide the installed foundation but do not assume those decisions:
 
 - Organization profiles and department structures use the existing organization model; separate multi-entity policy, location hierarchy and department-head approval rules require business decisions.
